@@ -58,6 +58,31 @@ class AdminImportTest(TestCase):
         )
         self.assertEqual(AdminDatasetValue.objects.count(), 0)
 
+    def test_non_utf8_csv_rejected(self):
+        # cp1252 byte 0xe9 ("é") is invalid UTF-8 -> show a message, not a 500.
+        body = b"administration_id,period,value\n1,2026-08,\xe9\n"
+        res = self.client.post(
+            IMPORT_URL,
+            {"dataset": "evi2", "csv_file": self._upload(body)},
+            follow=True,
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(AdminDatasetValue.objects.count(), 0)
+        self.assertContains(res, "UTF-8")
+
+    def test_non_slug_key_rejected(self):
+        body = (
+            "administration_id,period,value\n"
+            f"{self.a1.id},2026-08,1.0\n"
+        ).encode("utf-8")
+        res = self.client.post(
+            IMPORT_URL,
+            {"dataset": "EVI 2", "csv_file": self._upload(body)},
+            follow=True,
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(AdminDatasetValue.objects.count(), 0)
+
     def test_template_download_is_csv(self):
         res = self.client.get(TEMPLATE_URL)
         self.assertEqual(res.status_code, 200)

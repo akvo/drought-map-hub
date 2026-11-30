@@ -10,6 +10,7 @@ import csv
 import io
 
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path
@@ -20,6 +21,7 @@ from api.v1.v1_datasets.importer import (
     import_rows,
 )
 from api.v1.v1_datasets.models import AdminDatasetValue
+from utils.modules import module_enabled
 
 TEMPLATE_EXAMPLE_ROWS = [
     [1, "2026-08", "-14.2"],
@@ -28,7 +30,6 @@ TEMPLATE_EXAMPLE_ROWS = [
 ]
 
 
-@admin.register(AdminDatasetValue)
 class AdminDatasetValueAdmin(admin.ModelAdmin):
     # change_list_template is found automatically at the model's default path
     # (admin/v1_datasets/admindatasetvalue/change_list.html).
@@ -63,6 +64,11 @@ class AdminDatasetValueAdmin(admin.ModelAdmin):
         return response
 
     def import_csv_view(self, request):
+        # admin_view only checks is_staff; require change permission too so a
+        # staff user without it cannot import.
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+
         if request.method != "POST" or not request.FILES.get("csv_file"):
             return render(
                 request,
@@ -76,7 +82,15 @@ class AdminDatasetValueAdmin(admin.ModelAdmin):
             self.message_user(request, msg, level=messages.ERROR)
             return redirect("..")
 
-        decoded = request.FILES["csv_file"].read().decode("utf-8-sig")
+        try:
+            decoded = request.FILES["csv_file"].read().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            self.message_user(
+                request,
+                "Could not read the file as UTF-8. Save the CSV as UTF-8.",
+                level=messages.ERROR,
+            )
+            return redirect("..")
         reader = csv.DictReader(io.StringIO(decoded))
         if not has_required_columns(reader.fieldnames):
             self.message_user(
@@ -86,10 +100,25 @@ class AdminDatasetValueAdmin(admin.ModelAdmin):
             )
             return redirect("..")
 
-        result = import_rows(key, reader)
+        try:
+            result = import_rows(key, reader)
+        except ValidationError as e:
+            self.message_user(
+                request,
+                f"Invalid dataset key '{key}': {'; '.join(e.messages)}",
+                level=messages.ERROR,
+            )
+            return redirect("..")
         level = messages.WARNING if result.errors else messages.SUCCESS
         summary = f"{key}: {result.summary()}"
         if result.errors:
             summary += " — " + "; ".join(result.errors[:10])
         self.message_user(request, summary, level=level)
         return redirect("..")
+
+
+# Register only when the datasets module is on, so the import path is truly
+# inert (not just unused) where the module is disabled. DIH_MODULES unset ->
+# all modules on (today's default). Gated at import time, like the URL include.
+if module_enabled("datasets"):
+    admin.site.register(AdminDatasetValue, AdminDatasetValueAdmin)

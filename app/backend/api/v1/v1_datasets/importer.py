@@ -7,9 +7,13 @@ validation + upsert live in one place. Rows upsert on
 0, because 0 is a real reading.
 """
 
+import math
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import List
+
+from django.core.validators import validate_slug
+from django.db import transaction
 
 from api.v1.v1_datasets.models import AdminDatasetValue
 from api.v1.v1_publication.models import Administration
@@ -24,10 +28,18 @@ def parse_period(raw: str) -> date:
 
 
 def parse_value(raw):
-    """Blank / null markers -> None (missing). Otherwise float. null != 0."""
+    """Blank / null markers -> None (missing). Otherwise a finite float.
+
+    ``float("inf")`` / ``float("1e999")`` parse fine but DRF's JSON renderer
+    raises on non-finite floats, so storing one 500s the whole month's GET.
+    Reject it as a bad row instead. null != 0.
+    """
     if raw is None or raw.strip().lower() in _MISSING:
         return None
-    return float(raw)
+    v = float(raw)
+    if not math.isfinite(v):
+        raise ValueError("non-finite value")
+    return v
 
 
 def has_required_columns(fieldnames) -> bool:
@@ -47,31 +59,42 @@ class ImportResult:
 
 
 def import_rows(key: str, reader) -> ImportResult:
-    """Upsert the rows of a ``csv.DictReader`` for one dataset key."""
+    """Upsert the rows of a ``csv.DictReader`` for one dataset key.
+
+    Raises ``django.core.exceptions.ValidationError`` when ``key`` is not a
+    slug: the dataset URL pattern is ``[-\\w]+``, so a non-slug key (``EVI 2``,
+    ``evi2.v1``) would save rows the API can never reach. Callers surface it
+    (``CommandError`` in the CLI, ``message_user`` in the admin).
+
+    The whole upsert runs in one transaction so a DB error / timeout part-way
+    rolls back instead of leaving half the file imported.
+    """
+    validate_slug(key)
     result = ImportResult()
     valid_ids = set(Administration.objects.values_list("id", flat=True))
-    for line_no, row in enumerate(reader, start=2):
-        try:
-            adm_id = int(row["administration_id"])
-            period = parse_period(row["period"])
-            value = parse_value(row["value"])
-        except (ValueError, KeyError, TypeError) as e:
-            result.rejected += 1
-            result.errors.append(f"row {line_no}: {e}")
-            continue
-        if adm_id not in valid_ids:
-            result.rejected += 1
-            msg = f"row {line_no}: unknown administration_id {adm_id}"
-            result.errors.append(msg)
-            continue
-        _, created = AdminDatasetValue.objects.update_or_create(
-            administration_id=adm_id,
-            dataset=key,
-            period=period,
-            defaults={"value": value},
-        )
-        if created:
-            result.inserted += 1
-        else:
-            result.updated += 1
+    with transaction.atomic():
+        for line_no, row in enumerate(reader, start=2):
+            try:
+                adm_id = int(row["administration_id"])
+                period = parse_period(row["period"])
+                value = parse_value(row["value"])
+            except (ValueError, KeyError, TypeError) as e:
+                result.rejected += 1
+                result.errors.append(f"row {line_no}: {e}")
+                continue
+            if adm_id not in valid_ids:
+                result.rejected += 1
+                msg = f"row {line_no}: unknown administration_id {adm_id}"
+                result.errors.append(msg)
+                continue
+            _, created = AdminDatasetValue.objects.update_or_create(
+                administration_id=adm_id,
+                dataset=key,
+                period=period,
+                defaults={"value": value},
+            )
+            if created:
+                result.inserted += 1
+            else:
+                result.updated += 1
     return result

@@ -64,6 +64,21 @@ class ImportAdminDatasetTest(TestCase):
         with self.assertRaises(CommandError):
             call_command("import_admin_dataset", "k", "/no/such/file.csv")
 
+    def test_infinite_value_rejected(self):
+        # float("1e999") == inf; DRF 500s on non-finite, so reject the row.
+        path = _csv(f"{self.a1.id},2026-08,1e999\n{self.a2.id},2026-08,2.0\n")
+        call_command("import_admin_dataset", "ndvi_anomaly", path)
+        self.assertEqual(AdminDatasetValue.objects.count(), 1)
+        self.assertFalse(
+            AdminDatasetValue.objects.filter(administration=self.a1).exists()
+        )
+
+    def test_non_slug_key_fails_loudly(self):
+        path = _csv(f"{self.a1.id},2026-08,1.0\n")
+        with self.assertRaises(CommandError):
+            call_command("import_admin_dataset", "EVI 2", path)
+        self.assertEqual(AdminDatasetValue.objects.count(), 0)
+
     def test_bad_header_fails_loudly(self):
         f = tempfile.NamedTemporaryFile(
             mode="w", suffix=".csv", delete=False, newline=""
