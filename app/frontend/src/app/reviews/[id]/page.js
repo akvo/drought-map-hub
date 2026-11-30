@@ -1,5 +1,6 @@
 import { ReviewAdmModal, ReviewList, SubmitReviewButton } from "@/components";
 import { api, getAppConfig } from "@/lib";
+import { ADMIN_LABEL_DEFAULT } from "@/static/config";
 import { Flex } from "antd";
 import dayjs from "dayjs";
 import dynamic from "next/dynamic";
@@ -20,10 +21,7 @@ const ReviewDetailsPage = async ({ params }) => {
   const [reviewed, total] = review.progress_review?.split("/");
   const remaining = total - reviewed;
   const appConfig = await getAppConfig();
-  const adminLabel = appConfig?.admin_label || {
-    one: "Inkhundla",
-    many: "Tinkhundla",
-  };
+  const adminLabel = appConfig?.admin_label || ADMIN_LABEL_DEFAULT;
   const dataSource = review?.publication?.initial_values?.map(
     ({ category, ...v }) => {
       if (review?.suggestion_values?.length) {

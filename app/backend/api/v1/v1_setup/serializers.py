@@ -72,6 +72,25 @@ class SetupSerializer(serializers.ModelSerializer):
 
         return value
 
+    def validate_admin_label(self, value):
+        """Require an object with non-empty string ``one`` and ``many``.
+
+        The frontend renders these directly (e.g. ``many.toUpperCase()``), so a
+        missing key or non-string value would break the UI. Reject bad shapes
+        with a 400 instead of saving them.
+        """
+        if not isinstance(value, dict):
+            raise serializers.ValidationError(
+                "admin_label must be an object with 'one' and 'many'."
+            )
+        for key in ("one", "many"):
+            label = value.get(key)
+            if not isinstance(label, str) or not label.strip():
+                raise serializers.ValidationError(
+                    f"admin_label.{key} must be a non-empty string."
+                )
+        return {"one": value["one"], "many": value["many"]}
+
     def to_internal_value(self, data):
         """Override to handle multipart form data for nested organizations."""
         # Handle organizations field specially for multipart data
@@ -119,7 +138,9 @@ class SetupSerializer(serializers.ModelSerializer):
                 # Create a mutable copy of data
                 data_dict = dict(data.items())
                 data_dict['organizations'] = organizations_data
-                # admin_label arrives as a JSON string over multipart.
+                # admin_label arrives as a JSON string over multipart. Leave an
+                # unparseable value as-is; validate_admin_label then rejects it
+                # with a 400 rather than silently saving bad input.
                 if isinstance(data_dict.get('admin_label'), str):
                     try:
                         data_dict['admin_label'] = json.loads(

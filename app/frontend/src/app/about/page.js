@@ -1,6 +1,7 @@
 import { auth, getAppConfig } from "@/lib";
 import { FeedbackSection, LogoSection, Navbar } from "@/components";
 import {
+  ADMIN_LABEL_DEFAULT,
   APP_SETTINGS,
   DROUGHT_CATEGORY_COLOR,
   DROUGHT_CATEGORY_VALUE,
@@ -87,7 +88,7 @@ const AboutPage = async () => {
             <li>
               <b>CDI Map Generation</b> – Monthly drought maps (CDI) are
               produced indicating the drought levels per{" "}
-              {appConfig?.admin_label?.one || "Inkhundla"} (region).
+              {appConfig?.admin_label?.one || ADMIN_LABEL_DEFAULT.one} (region).
             </li>
             <li>
               <b>Validation</b> – The Technical Working Group (TWG) reviews the
