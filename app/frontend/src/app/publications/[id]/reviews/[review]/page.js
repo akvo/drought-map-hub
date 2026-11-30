@@ -1,5 +1,6 @@
 import { ReviewedModal, ReviewList } from "@/components";
 import { api, getAppConfig } from "@/lib";
+import { ADMIN_LABEL_DEFAULT } from "@/static/config";
 import { Flex } from "antd";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -21,7 +22,7 @@ const PublicationReviewPage = async ({ params }) => {
     "MMMM YYYY",
   );
   const appConfig = await getAppConfig();
-  const adminLabel = appConfig?.admin_label?.one || "Inkhundla";
+  const adminLabel = appConfig?.admin_label?.one || ADMIN_LABEL_DEFAULT.one;
   return (
     <div className="w-full min-h-screen">
       <Flex align="center" justify="space-between" gap={4}>
