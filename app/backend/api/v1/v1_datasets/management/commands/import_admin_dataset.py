@@ -9,6 +9,7 @@ Fails loudly on a missing file or bad header.
 
 import csv
 
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
 from api.v1.v1_datasets.importer import has_required_columns, import_rows
@@ -38,6 +39,11 @@ class Command(BaseCommand):
                     "administration_id, period, value "
                     f"(got: {reader.fieldnames})"
                 )
-            result = import_rows(key, reader)
+            try:
+                result = import_rows(key, reader)
+            except ValidationError as e:
+                raise CommandError(
+                    f"Invalid dataset key '{key}': {'; '.join(e.messages)}"
+                )
 
         self.stdout.write(self.style.SUCCESS(f"{key}: {result.summary()}"))

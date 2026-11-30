@@ -29,7 +29,10 @@ export default async function middleware(request) {
   if (appConfig) {
     try {
       const parsed = JSON.parse(appConfig);
-      needsConfig = !parsed?.modules || !parsed?.admin_label;
+      // Check for the keys, not truthiness: `modules` is legitimately null
+      // when DIH_MODULES is unset, so `!parsed.modules` would refetch on
+      // every request. A cookie predating either field still lacks the key.
+      needsConfig = !("modules" in parsed) || !("admin_label" in parsed);
     } catch {
       needsConfig = true;
     }

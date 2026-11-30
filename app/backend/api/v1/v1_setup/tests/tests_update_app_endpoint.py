@@ -87,6 +87,47 @@ class UpdateAppAPITest(APITestCase):
         self.assertIn("Updated Test Organization", org_names)
         self.assertIn("New Organization", org_names)
 
+    def test_update_admin_label_round_trips(self):
+        """A valid admin_label is stored and returned as a dict."""
+        data = {
+            "name": "Labelled Site",
+            "admin_label": '{"one": "District", "many": "Districts"}',
+            "organizations[0][name]": "Org",
+            "organizations[0][website]": "https://www.org.com",
+            "organizations[0][is_twg]": True,
+            "organizations[0][is_collaborator]": False,
+        }
+        response = self.client.put(
+            self.url,
+            data,
+            format='multipart',
+            HTTP_X_SETUP_SECRET="test-secret-key",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["admin_label"],
+            {"one": "District", "many": "Districts"},
+        )
+
+    def test_update_admin_label_bad_shape_returns_400(self):
+        """admin_label missing 'many' is rejected with a 400."""
+        data = {
+            "name": "Labelled Site",
+            "admin_label": '{"one": "District"}',
+            "organizations[0][name]": "Org",
+            "organizations[0][website]": "https://www.org.com",
+            "organizations[0][is_twg]": True,
+            "organizations[0][is_collaborator]": False,
+        }
+        response = self.client.put(
+            self.url,
+            data,
+            format='multipart',
+            HTTP_X_SETUP_SECRET="test-secret-key",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("admin_label", response.data)
+
     def test_update_app_info_with_uploads(self):
         """
         Test the app endpoint for updating app information with file uploads.

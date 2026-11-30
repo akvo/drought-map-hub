@@ -1,10 +1,7 @@
 "use client";
 
 import { useAppContext } from "@/context/AppContextProvider";
-
-// Eswatini default; used when the cookie predates the field or no country
-// config set one. Keeps rendering stable across a config refresh.
-const FALLBACK = { one: "Inkhundla", many: "Tinkhundla" };
+import { ADMIN_LABEL_DEFAULT } from "@/static/config";
 
 /**
  * DIH-6: read the admin-unit noun (singular/plural) from config.
@@ -22,7 +19,7 @@ export const useAdminLabel = () => {
   const ctx = useAppContext();
   const label = ctx?.appConfig?.admin_label;
   return {
-    one: label?.one || FALLBACK.one,
-    many: label?.many || FALLBACK.many,
+    one: label?.one || ADMIN_LABEL_DEFAULT.one,
+    many: label?.many || ADMIN_LABEL_DEFAULT.many,
   };
 };

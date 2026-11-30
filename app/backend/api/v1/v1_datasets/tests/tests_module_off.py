@@ -16,6 +16,10 @@ def reload_urlconf():
 
 class DatasetsModuleOffTest(APITestCase):
     def test_routes_404_when_module_disabled(self):
+        # The restoring reload_urlconf() MUST run after the override is exited,
+        # otherwise it rebuilds the urlconf while DIH_MODULES is still [] and
+        # the datasets routes stay gone -> sibling tests 404 in the shuffled
+        # parallel suite.
         try:
             with override_settings(DIH_MODULES=[]):
                 reload_urlconf()
@@ -26,7 +30,4 @@ class DatasetsModuleOffTest(APITestCase):
                     res = self.client.get(url)
                     self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         finally:
-            # Rebuild the urlconf with DIH_MODULES restored (outside the
-            # override), even if an assert fails — otherwise every later test
-            # of an optional module's routes inherits the all-off urlconf.
             reload_urlconf()
