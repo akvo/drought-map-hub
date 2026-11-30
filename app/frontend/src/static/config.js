@@ -1,5 +1,9 @@
 export const DEFAULT_CENTER = [0, 0];
 
+// Eswatini default admin-unit noun (DIH-6). Used wherever `admin_label` is
+// absent from config (cookie predates the field, or no country set one).
+export const ADMIN_LABEL_DEFAULT = { one: "Inkhundla", many: "Tinkhundla" };
+
 export const USER_ROLES = {
   admin: 1,
   reviewer: 2,

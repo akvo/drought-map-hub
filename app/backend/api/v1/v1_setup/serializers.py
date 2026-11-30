@@ -1,5 +1,6 @@
 import os
 import ast
+import json
 from django.conf import settings
 from django.core.management import call_command
 from django.utils.crypto import get_random_string
@@ -46,6 +47,7 @@ class SetupSerializer(serializers.ModelSerializer):
             'map_center',
             'map_name_key',
             'theme',
+            'admin_label',
             'organizations',
             'created_at',
             'updated_at'
@@ -69,6 +71,25 @@ class SetupSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(str(e))
 
         return value
+
+    def validate_admin_label(self, value):
+        """Require an object with non-empty string ``one`` and ``many``.
+
+        The frontend renders these directly (e.g. ``many.toUpperCase()``), so a
+        missing key or non-string value would break the UI. Reject bad shapes
+        with a 400 instead of saving them.
+        """
+        if not isinstance(value, dict):
+            raise serializers.ValidationError(
+                "admin_label must be an object with 'one' and 'many'."
+            )
+        for key in ("one", "many"):
+            label = value.get(key)
+            if not isinstance(label, str) or not label.strip():
+                raise serializers.ValidationError(
+                    f"admin_label.{key} must be a non-empty string."
+                )
+        return {"one": value["one"], "many": value["many"]}
 
     def to_internal_value(self, data):
         """Override to handle multipart form data for nested organizations."""
@@ -117,6 +138,16 @@ class SetupSerializer(serializers.ModelSerializer):
                 # Create a mutable copy of data
                 data_dict = dict(data.items())
                 data_dict['organizations'] = organizations_data
+                # admin_label arrives as a JSON string over multipart. Leave an
+                # unparseable value as-is; validate_admin_label then rejects it
+                # with a 400 rather than silently saving bad input.
+                if isinstance(data_dict.get('admin_label'), str):
+                    try:
+                        data_dict['admin_label'] = json.loads(
+                            data_dict['admin_label']
+                        )
+                    except (ValueError, TypeError):
+                        pass
                 return super().to_internal_value(data_dict)
         return super().to_internal_value(data)
 
@@ -240,6 +271,7 @@ class SetupResponseSerializer(serializers.ModelSerializer):
             'map_center',
             'theme',
             'modules',
+            'admin_label',
             'created_at',
             'updated_at',
             'is_configured',
