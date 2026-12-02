@@ -9,7 +9,7 @@
 **Effort**: ~18h total (incl. agentic coding) → 3 phases ≤8h each: 11a hub tenant-config API ~5h, 11b `job.sh` tenant loop + isolation ~8h, 11c scheduling + per-tenant monitoring ~5h.
 **Depends on**: [MT-1](MT-1_tenant-model-scoping.md), [MT-8](MT-8_geonode-tenant-attribution.md); reworks WS-1 [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md)/[CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md)
 
-> The one WS-1-side task of multi-tenancy. One Akvo pipeline serves all tenants (foundation §2, D-MT-4); an external per-tenant pipeline stays a fallback.
+> The one WS-1-side task of multi-tenancy. One Akvo pipeline serves all tenants (foundation section 2, D-MT-4); an external per-tenant pipeline stays a fallback.
 
 ---
 
@@ -20,10 +20,10 @@ The CDI pipeline today runs one country per box from filesystem config. To make 
 ## 2. Approach + files
 
 - **11a — hub tenant-config API**: `GET /api/v1/pipeline/tenants` (service-auth) returns active, configured tenants + each one's `{subdomain, bounds, weights, region_name, percentile_source}` (from `SiteConfig` + per-tenant config). This replaces the single bind-mounted `cdi_project_settings.conf`.
-- **11b — `job.sh` tenant loop**: fetch the tenant list, then for each tenant run the existing fetch→regrid→derive→percentile→upload steps against **its** bounds/weights, writing to `/app/data/<subdomain>/…` (one volume, per-tenant sub-dirs — foundation §10). **Per-tenant failure isolation**: a tenant's failure is logged + skipped, not `exit 1`. **Bounded parallelism lives in `job.sh` itself** — shell-level (`xargs -P K` over the tenant list, or background jobs + `wait`), capped at **K = the CDS per-account pool limit (≤8, §7.1)**, not a naive serial loop (D-MT-5). **Not** DjangoQ (the app-side `qcluster` worker runs on a different node) and **not** Celery (absent). Shared Akvo NASA/CDS creds.
+- **11b — `job.sh` tenant loop**: fetch the tenant list, then for each tenant run the existing fetch→regrid→derive→percentile→upload steps against **its** bounds/weights, writing to `/app/data/<subdomain>/…` (one volume, per-tenant sub-dirs — foundation section 10). **Per-tenant failure isolation**: a tenant's failure is logged + skipped, not `exit 1`. **Bounded parallelism lives in `job.sh` itself** — shell-level (`xargs -P K` over the tenant list, or background jobs + `wait`), capped at **K = the CDS per-account pool limit (≤8, section 7.1)**, not a naive serial loop (D-MT-5). **Not** DjangoQ (the app-side `qcluster` worker runs on a different node) and **not** Celery (absent). Shared Akvo NASA/CDS creds.
 - Push results to the hub via `v1_geonode` (MT-8) with the internal **service identity** + the tenant; upload to GeoNode under the tenant's category prefix.
-- **11c — scheduling + monitoring**: Rundeck **triggers** the monthly run (as today — the per-tenant loop stays inside `job.sh`, D-MT-5); per-tenant run status + alerting + retry, plus a central-account health alert (the central pipeline + shared CDS account are a single point of failure — foundation §7, §7.2).
-- **Storage/compose**: one `cdi_data:/app/data` volume (prod) / `./data:/app/data` (dev); config from the hub API, not a file bind (foundation §10 sketch).
+- **11c — scheduling + monitoring**: Rundeck **triggers** the monthly run (as today — the per-tenant loop stays inside `job.sh`, D-MT-5); per-tenant run status + alerting + retry, plus a central-account health alert (the central pipeline + shared CDS account are a single point of failure — foundation section 7, section 7.2).
+- **Storage/compose**: one `cdi_data:/app/data` volume (prod) / `./data:/app/data` (dev); config from the hub API, not a file bind (foundation section 10 sketch).
 - External pipelines stay supported: a tenant may run its own and push with its `TenantApiKey` (MT-8).
 
 ## 3. Implementation steps
@@ -52,7 +52,7 @@ The CDI pipeline today runs one country per box from filesystem config. To make 
 
 ## 7. Feasibility assessment
 
-Grounds the §7/§10 foundation bullets in numbers and a verdict. Anchors: a one-country monthly run finishes in **< 30 min compute, excluding CDS queue** ([CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md) UAC); monthly runs are **incremental** (one new month per source) and baseline rebuilds are **yearly + manual-approval gated** ([CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md) D-3); a bbox subset is tiny (FLDAS ~45 KB/month, CHIRPS ~44×44 cells — HANDOFF §4).
+Grounds the section 7/section 10 foundation bullets in numbers and a verdict. Anchors: a one-country monthly run finishes in **< 30 min compute, excluding CDS queue** ([CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md) UAC); monthly runs are **incremental** (one new month per source) and baseline rebuilds are **yearly + manual-approval gated** ([CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md) D-3); a bbox subset is tiny (FLDAS ~45 KB/month, CHIRPS ~44×44 cells — HANDOFF section 4).
 
 ### 7.1 Compute & CDS load
 
@@ -75,7 +75,7 @@ Grounds the §7/§10 foundation bullets in numbers and a verdict. Anchors: a one
 
 ### 7.3 Production deployment & sizing
 
-Topology/DNS/TLS/storage are in [README §10](README.md#10-production-deployment-assessment). Adds here:
+Topology/DNS/TLS/storage are in [README section 10](README.md#10-production-deployment-assessment). Adds here:
 - **Node sizing**: one CDI node sized for ~1 tenant's working set × pool concurrency (≤8). No horizontal fleet needed at the realistic horizon.
 - **Disk**: ~GB/tenant including 40-yr baselines + GeoTIFFs (bbox subsets are small); dozens of tenants ≈ tens of GB — **linear and modest**, not a near-term constraint.
 - **Monitoring**: per-tenant run status **and** central-account health (quota/suspension) are both mandatory alerts.
@@ -86,5 +86,5 @@ Topology/DNS/TLS/storage are in [README §10](README.md#10-production-deployment
 
 ## 8. References
 
-- [WS-3 README](README.md) §2 (D-MT-4), §7, §10; [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md), [CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md).
+- [WS-3 README](README.md) section 2 (D-MT-4), section 7, section 10; [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md), [CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md).
 - CDS concurrency limits: [ECMWF request-limit docs](https://confluence.ecmwf.int/x/nuRtDg), [CDS live limits page](https://cds.climate.copernicus.eu/live/limits).

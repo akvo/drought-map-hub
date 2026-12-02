@@ -50,4 +50,4 @@ Reads are scoped (MT-2); writes must not create, modify, or reference across ten
 
 ## 7. References
 
-- [WS-3 README](README.md) §3, invariant 2/4; MIS MT-004.
+- [WS-3 README](README.md) section 3, invariant 2/4; MIS MT-004.

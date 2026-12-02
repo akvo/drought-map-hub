@@ -9,7 +9,7 @@
 **Effort**: ~5h (incl. agentic coding).
 **Depends on**: [MT-1](MT-1_tenant-model-scoping.md); extends [DIH-1](../2-v2-porting/DIH-1_v1-geonode-optional-app.md)
 
-> One shared GeoNode for all tenants (foundation §2). Coexistence by unique `geonode_id`; attribution by category prefix + the push identity.
+> One shared GeoNode for all tenants (foundation section 2). Coexistence by unique `geonode_id`; attribution by category prefix + the push identity.
 
 ---
 
@@ -51,4 +51,4 @@ All tenants share one GeoNode. Rasters coexist because `geonode_id` is globally 
 
 ## 7. References
 
-- [WS-3 README](README.md) §2, invariant 6; [DIH-1](../2-v2-porting/DIH-1_v1-geonode-optional-app.md).
+- [WS-3 README](README.md) section 2, invariant 6; [DIH-1](../2-v2-porting/DIH-1_v1-geonode-optional-app.md).

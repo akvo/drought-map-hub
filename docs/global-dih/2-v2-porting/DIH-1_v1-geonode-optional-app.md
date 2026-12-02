@@ -5,7 +5,7 @@
 **Task ID**: DIH-1
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-30
-**Status**: Implemented (E2, branch `feature/21-optional-geonode-durable-storage`) — see §11 for what shipped vs this plan.
+**Status**: Implemented & merged (E2, PR #22) — see section 11 for what shipped vs this plan. Note: storage shipped as the in-container `STORAGE_ROOT` Django setting (host var `STORAGE_PATH` mounts onto it), not the plan's single `STORAGE_PATH` setting (section 3/section 5 text is stale on the name, functionally equivalent).
 **Effort**: ~9h total (incl. agentic coding) → 2 phases ≤8h each (see Phases): 1a `v1_geonode` ~6h, 1b persistent storage ~3h.
 **Depends on**: [DIH-2](DIH-2_module-system.md) (gating mechanism for the `geonode` flag); bootstrapped inside [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md)
 
@@ -31,7 +31,7 @@ The CDI pipeline pushes a finished publication to the hub via `/api/v1/geonode/p
 
 **How the pipeline knows whether to push — config, not status-probing.** The CDI→hub push is a pipeline step (`job_05_sync_to_portal.sh`, ported in CDP-0; the current `cdi/job.sh` only runs `job_00..04`). It is **gated by env**: it POSTs only when `DROUGHTMAP_HUB_URL` + `DROUGHTMAP_HUB_API_KEY` are set in `cdi/.env`; unset → it skips silently. The pipeline never *probes* the hub to decide — the enable/disable signal is configuration. Auth is an **API key** (`HasApiKey`), never HTTP-status branching: a `400`/`404`/auth error must not be reinterpreted as "module disabled".
 
-**Where CDI output goes:** raster GeoTIFFs always live in **GeoNode** (the pipeline's `job_04` uploads them there regardless of the hub). The push step only syncs **metadata** into the hub's `PublicationGeonode` cache so the read path (`CDIGeonodeAPI.get`) serves it without calling GeoNode live. Module off (or hub unconfigured) → no metadata reaches the hub; the rasters sit in GeoNode, unreferenced. There is one explicit fallback — **when GeoNode itself is down**, the pipeline pushes pre-computed raster values straight to `POST /geonode/publications/{pk}/rasters` so hub reads survive — but that is a deliberate GeoNode-down path, **not** triggered by a push status code. For map downloads the hub streams from GeoNode on demand into `tmp_dir` (see §3), not a permanent store.
+**Where CDI output goes:** raster GeoTIFFs always live in **GeoNode** (the pipeline's `job_04` uploads them there regardless of the hub). The push step only syncs **metadata** into the hub's `PublicationGeonode` cache so the read path (`CDIGeonodeAPI.get`) serves it without calling GeoNode live. Module off (or hub unconfigured) → no metadata reaches the hub; the rasters sit in GeoNode, unreferenced. There is one explicit fallback — **when GeoNode itself is down**, the pipeline pushes pre-computed raster values straight to `POST /geonode/publications/{pk}/rasters` so hub reads survive — but that is a deliberate GeoNode-down path, **not** triggered by a push status code. For map downloads the hub streams from GeoNode on demand into `tmp_dir` (see section 3), not a permanent store.
 
 > **Honest framing:** for any live-CDI deployment, `geonode` is effectively **core** — a CDI client needs somewhere to put rasters, and that is GeoNode. The module is extracted into its own app for **swappability** (replace GeoNode with another store later) and **testability** (gate it off in `CoreOnlyTestCase`), **not** because a real CDI instance would run with it off. Document it as optional-in-architecture, core-in-practice.
 
@@ -58,7 +58,7 @@ Separate from GeoNode rasters, the hub writes two kinds of its **own** files to 
 
 ## 4. Scope
 
-This task was **specified in CDP-0 but built in E2** (this branch). Despite CDP-0 §3/D-4, `api/v1/v1_geonode` did **not** exist at E2 start — the push/read code still lived in `v1_publication` (`CDIGeonodeAPI`). E2 therefore did a full greenfield extraction, not a finish-off: new app, `PublicationGeonode` cache, `HasApiKey`, cache-backed read, and the `sync_publication_geonodes` backfill. See §11 for the shipped result.
+This task was **specified in CDP-0 but built in E2** (this branch). Despite CDP-0 section 3/D-4, `api/v1/v1_geonode` did **not** exist at E2 start — the push/read code still lived in `v1_publication` (`CDIGeonodeAPI`). E2 therefore did a full greenfield extraction, not a finish-off: new app, `PublicationGeonode` cache, `HasApiKey`, cache-backed read, and the `sync_publication_geonodes` backfill. See section 11 for the shipped result.
 
 ## 5. Approach (summary; detail in CDP-0)
 
@@ -67,14 +67,14 @@ This task was **specified in CDP-0 but built in E2** (this branch). Despite CDP-
   - **Cache model** `PublicationGeonode` (one row per GeoNode resource; `geonode_id` unique) so reads survive GeoNode downtime; migration to create it.
   - **Read path** `CDIGeonodeAPI.get` reads the cache (generic repo today pulls GeoNode live — this port moves it to cache-backed).
   - **Backfill** `sync_publication_geonodes` management command for history/recovery.
-- Gated by `DIH_MODULES` (default on) via [DIH-2](DIH-2_module-system.md). Off → endpoints 404; the pipeline push is separately env-gated (`DROUGHTMAP_HUB_URL`/`_API_KEY`, §2).
-- Persistent storage: see §3 (`STORAGE_PATH` + `MEDIA_ROOT`/`tmp_dir` repointed + docker-compose volume).
+- Gated by `DIH_MODULES` (default on) via [DIH-2](DIH-2_module-system.md). Off → endpoints 404; the pipeline push is separately env-gated (`DROUGHTMAP_HUB_URL`/`_API_KEY`, section 2).
+- Persistent storage: see section 3 (`STORAGE_PATH` + `MEDIA_ROOT`/`tmp_dir` repointed + docker-compose volume).
 
 ## 6. Decisions
 
 - Carried from CDP-0 D-4 / OQ-2: standalone optional app, not folded into `v1_publication`; the ported sync job POSTs to it.
-- `geonode` is optional in architecture but core in practice (see §2); it is extracted for swap/testability, and `DIH_MODULES` is the only toggle.
-- Hub-local persistence mirrors Akvo `african-bamboo-dashboard@c22321f` (`STORAGE_PATH` + `:delegated` bind) rather than a new scheme, so ops stays consistent across Akvo projects (§3).
+- `geonode` is optional in architecture but core in practice (see section 2); it is extracted for swap/testability, and `DIH_MODULES` is the only toggle.
+- Hub-local persistence mirrors Akvo `african-bamboo-dashboard@c22321f` (`STORAGE_PATH` + `:delegated` bind) rather than a new scheme, so ops stays consistent across Akvo projects (section 3).
 
 ## Implementation steps
 
@@ -113,31 +113,31 @@ This task was **specified in CDP-0 but built in E2** (this branch). Despite CDP-
 
 | Phase | Effort | Scope | Technical acceptance |
 |---|---|---|---|
-| **1a** `v1_geonode` | ~6h | Extract geonode push/fetch endpoints into the optional app, gated by `DIH_MODULES` (built with CDP-0) | §7a: app exists + gated; off → 404 + inert sync; env-driven toggle |
-| **1b** storage | ~3h | `STORAGE_PATH` env → `MEDIA_ROOT`/`tmp_dir` + docker-compose volume on `backend`/`worker` | §7b: logos + exports survive restart; shared volume; default `./storage` |
+| **1a** `v1_geonode` | ~6h | Extract geonode push/fetch endpoints into the optional app, gated by `DIH_MODULES` (built with CDP-0) | section 7a: app exists + gated; off → 404 + inert sync; env-driven toggle |
+| **1b** storage | ~3h | `STORAGE_PATH` env → `MEDIA_ROOT`/`tmp_dir` + docker-compose volume on `backend`/`worker` | section 7b: logos + exports survive restart; shared volume; default `./storage` |
 
 ## 8. Dependencies / hand-offs
 
 - Build target + full spec: [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md).
 - Gating helper: [DIH-2](DIH-2_module-system.md).
-- Per-country GeoNode category prefixing: MC-1 OQ-3.
+- Per-country GeoNode category prefixing: EPIC-1 OQ-3.
 
 ## 9. References
 
-- [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md) D-4 + §3; [MC-1](README.md) §6 module matrix.
+- [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md) D-4 + section 3; [EPIC-1](README.md) section 6 module matrix.
 - Eswatini-hub source: `v1_publication/views.py:167` (`CDIGeonodeAPI`), `cdi/src/background-jobs/job_04_upload_to_geonode.sh`, `v1_jobs/job.py:156` (`download_geonode_dataset`).
 
 ## 10. Open questions (geonode on/off, surfaced during E2 verification)
 
 GeoNode on/off is a **provision-time, set-once** decision (geonode is core-in-practice), which right-sizes these. Resolved items are recorded for context.
 
-- **OQ-1 — pre-computed values at publication create (RESOLVED in E2).** `cdi_geonode_id` is now `null=True` and `CreatePublicationSerializer.download_url` is optional. `perform_create` branches: with a `cdi_geonode_id` + `download_url` it keeps the old GeoNode download→recompute→notify chain; without them it trusts the `initial_values` supplied in the request and notifies reviewers directly (the shared `notify_reviewers` helper, extracted from `generate_initial_cdi_values_results`). `validate()` requires `initial_values` when `cdi_geonode_id` is absent. A publication can now be created with no GeoNode at all; the values come from the request (or, in the final design, from the core `Raster.values` the pipeline pushes to `/api/v1/rasters` — §11), not a GeoNode download. (Covered by `test_create_publication_without_geonode_id` + `test_create_requires_values_without_geonode_id`.)
+- **OQ-1 — pre-computed values at publication create (RESOLVED in E2).** `cdi_geonode_id` is now `null=True` and `CreatePublicationSerializer.download_url` is optional. `perform_create` branches: with a `cdi_geonode_id` + `download_url` it keeps the old GeoNode download→recompute→notify chain; without them it trusts the `initial_values` supplied in the request and notifies reviewers directly (the shared `notify_reviewers` helper, extracted from `generate_initial_cdi_values_results`). `validate()` requires `initial_values` when `cdi_geonode_id` is absent. A publication can now be created with no GeoNode at all; the values come from the request (or, in the final design, from the core `Raster.values` the pipeline pushes to `/api/v1/rasters` — section 11), not a GeoNode download. (Covered by `test_create_publication_without_geonode_id` + `test_create_requires_values_without_geonode_id`.)
 - **OQ-2 — seeders assume GeoNode (low priority).** `publications_seeder` and `fake_*_seeder` hit `GEONODE_BASE_URL`. Make the `fake_*` seeders self-contained (synthetic data, no GeoNode) and guard the real `publications_seeder` behind `module_enabled("geonode")`. Dev tooling; fix when it bites.
-- **Resolved E2:** backend route gate is env/startup by nature (urlconf builds once), so `DIH_MODULES` is the authoritative backend knob; `default_modules()` now derives `SiteConfig.modules` from `module_enabled()` so the wizard/frontend match it (set once at provisioning via `DIH_MODULES`). The GeoNode-independent read path is the core `Raster.values` (populated by `/api/v1/rasters`, module-independent), so a hub read never depends on GeoNode being up — this superseded the separate `PublicationRaster` fallback (§11).
+- **Resolved E2:** backend route gate is env/startup by nature (urlconf builds once), so `DIH_MODULES` is the authoritative backend knob; `default_modules()` now derives `SiteConfig.modules` from `module_enabled()` so the wizard/frontend match it (set once at provisioning via `DIH_MODULES`). The GeoNode-independent read path is the core `Raster.values` (populated by `/api/v1/rasters`, module-independent), so a hub read never depends on GeoNode being up — this superseded the separate `PublicationRaster` fallback (section 11).
 
 ## 11. What shipped (E2)
 
-> The plan sections above (§2, §4–§5) describe the first-cut design — a GeoNode **metadata cache** (`PublicationGeonode`) plus a separate `PublicationRaster` fallback, read via `CDIGeonodeAPI` at `admin/cdi-geonode`. Mid-E2 that was **superseded** by a cleaner split: a platform-independent core **`Raster`** asset in `v1_publication`, and a thin **`GeoNodeResource`** pointer in the optional `v1_geonode`. The list below is the shipped state.
+> The plan sections above (section 2, section 4–section 5) describe the first-cut design — a GeoNode **metadata cache** (`PublicationGeonode`) plus a separate `PublicationRaster` fallback, read via `CDIGeonodeAPI` at `admin/cdi-geonode`. Mid-E2 that was **superseded** by a cleaner split: a platform-independent core **`Raster`** asset in `v1_publication`, and a thin **`GeoNodeResource`** pointer in the optional `v1_geonode`. The list below is the shipped state.
 
 **Backend — core asset (`v1_publication`):**
 - **`Raster`** is the platform-independent publication asset: `geonode_id` (nullable, unique), `category`, `title`, `year_month` (normalised to day 1), `values` (JSON, optional), `resource_created`, `synced_at`. `Publication.raster` is a OneToOne to it.
@@ -151,13 +151,13 @@ GeoNode on/off is a **provision-time, set-once** decision (geonode is core-in-pr
 - **Removed** vs the first cut: `PublicationGeonode`, `PublicationRaster`, `GeonodeRasterPushAPI`, `CDIGeonodeAPI` (+ the `admin/cdi-geonode` route), the `sync_publication_geonodes` backfill command, and `RasterIndicatorTypes`.
 - `HasApiKey` unchanged (in `utils/custom_permissions.py`; `settings.X_API_KEY` + `X_API_KEY_HEADER`).
 
-**Pipeline (cdi) — see [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md) §3:** the portal-sync step pushes each resource to **`/api/v1/rasters`** (authoritative) then best-effort **`/api/v1/geonode/publications`** (a `404` = `geonode` module off, tolerated). It runs **inside the `cdi` container** (Rundeck `docker exec cdi bash /app/src/background-jobs/job.sh`); `ENABLE_GEONODE_UPLOAD` gates the expensive GeoNode upload step.
+**Pipeline (cdi) — see [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md) section 3:** the portal-sync step pushes each resource to **`/api/v1/rasters`** (authoritative) then best-effort **`/api/v1/geonode/publications`** (a `404` = `geonode` module off, tolerated). It runs **inside the `cdi` container** (Rundeck `docker exec cdi bash /app/src/background-jobs/job.sh`); `ENABLE_GEONODE_UPLOAD` gates the expensive GeoNode upload step.
 
 **Category rename landed:** `cdi/spi/evi2/esi/sm` across the pipeline (`upload_to_geonode_job.py`, `sync_geonode_publications_job.py`), the GeoNode seeder (`add_cdi_categories.py`), the hub `CDIGeonodeCategory`, and the frontend category filter (`evi2/esi-raster-map`). The weight **field names** stay `lst_weight`/`ndvi_weight` (backend `v1_rundeck` model/serializer/views + API contract; the UI labels show ESI/EVI2) — a full identifier rename needs a migration + Rundeck job re-create, deferred.
 
 **Migrations squashed** (pre-deploy): `v1_publication` and `v1_geonode` each collapsed to a single `0001_initial` on this branch.
 
-**Storage (§3):** `STORAGE_PATH` → `MEDIA_ROOT` + `v1_jobs/job.py tmp_dir`; `:delegated` volume on `backend`+`worker`; `app/storage/.gitignore`.
+**Storage (section 3):** `STORAGE_PATH` → `MEDIA_ROOT` + `v1_jobs/job.py tmp_dir`; `:delegated` volume on `backend`+`worker`; `app/storage/.gitignore`.
 
 **Frontend (DIH-3):** `/admin/rasters` is the data source (was `/admin/cdi-geonode`); `useModule()` gates the publications filters and the "Open in Geonode" map item; the category filter uses `evi2/esi-raster-map`. **Plumbing fix:** the client context never carried `modules` off the setup flow, so `useModule` always fell back to "all on" — `AppContextProvider` now seeds `appConfig` from the server cookie (`layout.js` passes it) and `middleware.js` refreshes a cookie that predates the `modules` flag. See [DIH-3](DIH-3_module-flags-frontend.md).
 

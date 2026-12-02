@@ -17,7 +17,7 @@
 
 ## 1. Context
 
-Country content is baked into code/paths: admin geometry is read from 9 hard-coded `source/eswatini.topojson` paths, and agro-ecological zones are a Python enum of the six Eswatini zones. Move country content to a per-tenant folder the team owns (MC-1 B-4), not code.
+Country content is baked into code/paths: admin geometry is read from 9 hard-coded `source/eswatini.topojson` paths, and agro-ecological zones are a Python enum of the six Eswatini zones. Move country content to a per-tenant folder the team owns (EPIC-1 B-4), not code.
 
 ## 2. Scope
 
@@ -44,7 +44,7 @@ Country files are resolved from the **tenant's pack directory**, not a global pa
 
 ## 4. Decisions
 
-- MC-1 B-4 (team-owned config, no admin UI). Under multi-tenancy the country is chosen by `request.tenant`, never an env path (D-MT-1 — `COUNTRY_DIR` removed entirely). Each tenant has its own pack dir resolved by `tenant_source_dir()`; the `default` tenant = `source/` keeps standalone unchanged. `AdministrationZones` is the only country vocabulary baked into Python → removed.
+- EPIC-1 B-4 (team-owned config, no admin UI). Under multi-tenancy the country is chosen by `request.tenant`, never an env path (D-MT-1 — `COUNTRY_DIR` removed entirely). Each tenant has its own pack dir resolved by `tenant_source_dir()`; the `default` tenant = `source/` keeps standalone unchanged. `AdministrationZones` is the only country vocabulary baked into Python → removed.
 
 ## Implementation steps
 
@@ -75,4 +75,4 @@ Country files are resolved from the **tenant's pack directory**, not a global pa
 
 ## 7. References
 
-- [MC-1](README.md) §3 (Administration.zone), §4.3, §4.4, §7; prior art `app/backend/utils/geojson_processor.py`.
+- [EPIC-1](README.md) section 3 (Administration.zone), section 4.3, section 4.4, section 7; prior art `app/backend/utils/geojson_processor.py`.

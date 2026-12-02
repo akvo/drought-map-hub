@@ -83,7 +83,7 @@ Goal:
 - [ ] **Not ported from the source** (`eswatini-droughtmap-hub-cdi`):
   - `src/data-processing/aggregation/main.py` — a hardcoded prototype (sample `eswatini_sample_CDI.tif` paths, matplotlib, not called by `job.sh`). Production per-admin aggregation lives in the hub, not here.
 - [ ] **Contract rename across the generic hub** (LST/NDVI → ESI/EVI2, add SM):
-  - `app/backend/api/v1/v1_rundeck/models.py`: `lst_weight`/`ndvi_weight` become `esi_weight`/`evi2_weight`. `spi_weight` and `sm_weight` already exist. This needs a migration (§3); the serializer and views follow.
+  - `app/backend/api/v1/v1_rundeck/models.py`: `lst_weight`/`ndvi_weight` become `esi_weight`/`evi2_weight`. `spi_weight` and `sm_weight` already exist. This needs a migration (section 3); the serializer and views follow.
   - `app/backend/api/v1/v1_publication/constants.py`: the `ndvi-raster-map`/`lst-raster-map` categories become `evi2-raster-map`/`esi-raster-map`, and `sm-raster-map` is added.
   - `app/backend/source/config/cdi_project_settings.template.json` and `.json`: the eswatini-cdi config shape (`cdi_parameters.names` = `esi_pct_rank`, …; `cdi_ranking: "pooled"`).
   - `app/rundeck/templates/job_template.json`: the weight options are renamed, and the exec paths are fixed to the real script names (the generic hub had a mismatch).
@@ -123,11 +123,11 @@ The geonode publication-push endpoint has **no app of its own** in the eswatini 
 | `v1_geonode/views.py` + `serializers.py` | extracted from the eswatini-v2 `v1_publication` push views; both POSTs authenticate with an **API key** (`HasApiKey`), not a session/user. They set the fields the CDI pipeline sends (geonode id, year-month, category, URLs, file size) |
 | `PublicationGeonode` model + migration | cache of GeoNode resource metadata (one row per resource, `geonode_id` unique) so reads survive GeoNode downtime; the read path `CDIGeonodeAPI.get` serves this cache instead of calling GeoNode live (the generic repo currently pulls live — this port moves it to cache-backed) |
 | `sync_publication_geonodes` command | backfill of the cache for history / recovery |
-| module flag | gated by `DIH_MODULES` (default on; see MC-1 §6). Disabled → endpoints **404** |
+| module flag | gated by `DIH_MODULES` (default on; see EPIC-1 section 6). Disabled → endpoints **404** |
 
 **How the CDI side reaches the hub (config, not status-probing):** the ported pipeline step `job_05_sync_to_portal.sh` POSTs to this app **only when** `DROUGHTMAP_HUB_URL` + `DROUGHTMAP_HUB_API_KEY` are set in `cdi/.env`; unset → it skips silently. The pipeline never probes the hub or branches on an HTTP status to decide whether the module exists — the enable/disable signal is configuration, and auth is the API key.
 
-> **E2 — superseded by the core-`Raster` split.** The cache design in the table above (`PublicationGeonode` + `PublicationRaster`, read via `CDIGeonodeAPI`) was replaced mid-E2 by a platform-independent core **`Raster`** asset in `v1_publication` (native push `POST /api/v1/rasters`, listing `GET /admin/rasters`) and a thin **`GeoNodeResource`** pointer in `v1_geonode` (push `POST /api/v1/geonode/publications`, which ensures the `Raster` then upserts the pointer). The pipeline now pushes to `/api/v1/rasters` (authoritative, module-independent) **then** best-effort `/api/v1/geonode/publications` (a `404` = module off, tolerated). `GeonodeRasterPushAPI`, the `admin/cdi-geonode` route and the `sync_publication_geonodes` backfill were dropped. See [DIH-1 §11](../2-v2-porting/DIH-1_v1-geonode-optional-app.md#11-what-shipped-e2) for the shipped state.
+> **E2 — superseded by the core-`Raster` split.** The cache design in the table above (`PublicationGeonode` + `PublicationRaster`, read via `CDIGeonodeAPI`) was replaced mid-E2 by a platform-independent core **`Raster`** asset in `v1_publication` (native push `POST /api/v1/rasters`, listing `GET /admin/rasters`) and a thin **`GeoNodeResource`** pointer in `v1_geonode` (push `POST /api/v1/geonode/publications`, which ensures the `Raster` then upserts the pointer). The pipeline now pushes to `/api/v1/rasters` (authoritative, module-independent) **then** best-effort `/api/v1/geonode/publications` (a `404` = module off, tolerated). `GeonodeRasterPushAPI`, the `admin/cdi-geonode` route and the `sync_publication_geonodes` backfill were dropped. See [DIH-1 section 11](../2-v2-porting/DIH-1_v1-geonode-optional-app.md#11-what-shipped-e2) for the shipped state.
 
 ---
 
@@ -197,20 +197,20 @@ Keeping it means maintaining two pipelines to postpone a gap that CDP-1 → CDP-
 **E2 status**: the pipeline + hub were **renamed** to `esi/evi2/sm` (`esi-raster-map` ← `lst`, `evi2-raster-map` ← `ndvi`, plus new `sm-raster-map`) across `upload_to_geonode_job.py`, `sync_geonode_publications_job.py`, the GeoNode seeder `add_cdi_categories.py`, and the hub `CDIGeonodeCategory`. The old `lst/ndvi-raster-map` categories are **left in GeoNode as orphans** (not deleted) so old browse/compare links still resolve — matching this decision's intent. The weight-reconfig CLI (`change-cdi-weight.sh`) accepts both the legacy `--lst_weight/--ndvi_weight` and the new `--esi_weight/--evi2_weight` (the app's DB/API/Rundeck option names stay `lst_weight`/`ndvi_weight`; a full identifier rename needs a migration + Rundeck job re-create, deferred).
 
 ### D-4: Create a new, optional `v1_geonode` app from the eswatini `v1_publication` push endpoints
-**Decision** (2026-10-12, OQ-2): the geonode publication-push endpoints have no app of their own in the eswatini hub — they live in `v1_publication`. In the generic hub, extract them into a **new, standalone, optional** app `api/v1/v1_geonode` (see §3). The ported pipeline step `job_05_sync_to_portal.sh` POSTs to it.
+**Decision** (2026-10-12, OQ-2): the geonode publication-push endpoints have no app of their own in the eswatini hub — they live in `v1_publication`. In the generic hub, extract them into a **new, standalone, optional** app `api/v1/v1_geonode` (see section 3). The ported pipeline step `job_05_sync_to_portal.sh` POSTs to it.
 
 **Rationale**:
 - The eswatini-v2 push endpoints (`POST /api/v1/geonode/publications` + `/rasters`, `HasApiKey`) and the `PublicationGeonode` cache do not exist in the generic app, which still pulls GeoNode live.
-- A dedicated app keeps GeoNode concerns isolated and **optional** (`DIH_MODULES`), so a future deployment can disable or replace GeoNode without touching `v1_publication`. This fits MC-1's pluggable-module model.
+- A dedicated app keeps GeoNode concerns isolated and **optional** (`DIH_MODULES`), so a future deployment can disable or replace GeoNode without touching `v1_publication`. This fits EPIC-1's pluggable-module model.
 - The pipeline push is **env-gated**: `job_05_sync_to_portal.sh` skips silently when `DROUGHTMAP_HUB_URL`/`_API_KEY` are unset, so Eswatini and other deployments are unaffected until the endpoint is wired. The decision is config-driven, not an HTTP-status fallback.
 
-**Impact**: a new `v1_geonode` app gated by `DIH_MODULES` is added, and the ported sync step moves from "off" to active once the endpoint and `DROUGHTMAP_HUB_URL`/`_API_KEY` are configured. *(E2: the originally-planned `PublicationGeonode` cache + `sync_publication_geonodes` backfill were superseded — the GeoNode-independent read path is the core `Raster.values`, and `v1_geonode` holds only a `GeoNodeResource` pointer. See §3 note and [DIH-1 §11](../2-v2-porting/DIH-1_v1-geonode-optional-app.md#11-what-shipped-e2).)*
+**Impact**: a new `v1_geonode` app gated by `DIH_MODULES` is added, and the ported sync step moves from "off" to active once the endpoint and `DROUGHTMAP_HUB_URL`/`_API_KEY` are configured. *(E2: the originally-planned `PublicationGeonode` cache + `sync_publication_geonodes` backfill were superseded — the GeoNode-independent read path is the core `Raster.values`, and `v1_geonode` holds only a `GeoNodeResource` pointer. See section 3 note and [DIH-1 section 11](../2-v2-porting/DIH-1_v1-geonode-optional-app.md#11-what-shipped-e2).)*
 
 ---
 
 ## Implementation steps
 
-Reviewable commits, in order (mirror the §2 AC commit list):
+Reviewable commits, in order (mirror the section 2 AC commit list):
 1. New branch `feature/port-ndmc-cdi-pipeline`; copy the `cdi/` code (scripts + `background-jobs/` plural) from the eswatini source. → verify: `job.sh --dry-run` resolves; tree matches the source layout.
 2. Port docker/compose + CI wiring for `cdi`. → verify: `ci/test.sh` green for the cdi suite.
 3. App/rundeck/geonode rename + the weight migration (`RenameField` lst→esi, ndvi→evi2; `AlterField` defaults spi 0.3, sm 0.1). → verify: `migrate` forward **and** back; existing rows keep their weights.
@@ -267,8 +267,8 @@ Reviewable commits, in order (mirror the §2 AC commit list):
 ## 10. Open Questions
 
 - [x] **OQ-1 (D-2)**: Is any live instance relying on the old LST/NDVI pipeline outside Southern Africa? Kenya is configured locally. If one is live, it loses its CDI until CDP-6 ships. **— RESOLVED 2026-10-12: no live instance (Kenya is local/dev only), so the legacy pipeline is dropped and tagged.**
-- [x] **OQ-2 (D-4)**: Port the eswatini hub's `/api/v1/geonode/publications` endpoint into the generic app, or keep the generic app's own publication-creation flow? **— RESOLVED 2026-10-12: extract the eswatini `v1_publication` geonode push endpoints into a new, standalone, optional `v1_geonode` app in the generic hub, and enable the ported sync job to POST to it (see D-4 / §3).**
-- [x] **OQ-3**: Should the eswatini hub's v2 app features (review/validation redesign, Insights, modules) also move into the generic hub? That is the scope of MC-1, and it is far larger than this port. It needs a decision before MC-1 starts. **— RESOLVED 2026-10-12: no wholesale move. Port the backend APIs first (starting with `v1_geonode`), then port the frontend iteratively to strip Eswatini hardcoding. MC-1 proceeds backend-first and incrementally.**
+- [x] **OQ-2 (D-4)**: Port the eswatini hub's `/api/v1/geonode/publications` endpoint into the generic app, or keep the generic app's own publication-creation flow? **— RESOLVED 2026-10-12: extract the eswatini `v1_publication` geonode push endpoints into a new, standalone, optional `v1_geonode` app in the generic hub, and enable the ported sync job to POST to it (see D-4 / section 3).**
+- [x] **OQ-3**: Should the eswatini hub's v2 app features (review/validation redesign, Insights, modules) also move into the generic hub? That is the scope of EPIC-1, and it is far larger than this port. It needs a decision before EPIC-1 starts. **— RESOLVED 2026-10-12: no wholesale move. Port the backend APIs first (starting with `v1_geonode`), then port the frontend iteratively to strip Eswatini hardcoding. EPIC-1 proceeds backend-first and incrementally.**
 - [x] **OQ-4**: After the port, does `eswatini-droughtmap-hub-cdi` keep running for Eswatini production, or does Eswatini move to the generic hub's `cdi/`? Until decided, fixes must land in both. **— RESOLVED 2026-10-12: keep both — `eswatini-droughtmap-hub-cdi` stays Eswatini-only, this `cdi/` is the generic/global pipeline. They may diverge; no byte-sync promise.**
 
 ---
@@ -278,12 +278,12 @@ Reviewable commits, in order (mirror the §2 AC commit list):
 - **Config reaches host runs.** Rundeck runs the pipeline on the host via `~/.myenv`, not the `cdi` container, so the compose bind-mount `config/cdi_project_settings.json → src/cdi-scripts/cdi_project_settings.conf` does not apply. The scripts (`config_reader.py`) **and** `job.sh get_weight_from_config` read the `.conf`. `job.sh` now `cp`-syncs the client `.json` → `.conf` at run start (guarded by `cmp -s`) so edits made via `change-cdi-bounds.sh`/`change-cdi-weight.sh` (which write the `.json`) actually take effect.
 - **Bounds must fit the NDMC raster** (`12–43°E, 18–36°S`, 0.05°) or `STEP_0100` aborts with "Clipped grid is X but expected Y" — it reads a fixed `rows×cols` window from the top-left corner. Northern-hemisphere-of-18°S areas (e.g. northern Namibia) have no data in this NDMC tile.
 - **Weights must total 1.0 over exactly the active params.** `STEP_0301` sums every key in `weights`, so stale `lst/ndvi` keys left beside `esi/evi2/spi/sm` push the total past 1.0. `change-cdi-weight.sh` now replaces the whole `weights` object (self-healing) and `get_categories()` in `upload_to_geonode_job.py` always refreshes its cached `geonode_category.json` instead of writing it once.
-- **GeoNode host must be consistent.** `geonode/.env` `SITEURL`/`HTTP_HOST`/`ALLOWED_HOSTS` must name the same host as the hub's `GEONODE_HOST` and the pipeline's `GEONODE_URL`, or nginx drops the connection / Django 400s. `configure.sh` now passes `--hostname` to `create-envfile.py` so these line up at provisioning (see [DIH-1 §11](../2-v2-porting/DIH-1_v1-geonode-optional-app.md)).
+- **GeoNode host must be consistent.** `geonode/.env` `SITEURL`/`HTTP_HOST`/`ALLOWED_HOSTS` must name the same host as the hub's `GEONODE_HOST` and the pipeline's `GEONODE_URL`, or nginx drops the connection / Django 400s. `configure.sh` now passes `--hostname` to `create-envfile.py` so these line up at provisioning (see [DIH-1 section 11](../2-v2-porting/DIH-1_v1-geonode-optional-app.md)).
 
 ## 11. References
 
 - Pipeline plans built on this port: [README](README.md), CDP-1 … CDP-6
-- Parent designs: [MC-2](cdi-inhouse-percentiles.md), [MC-1](../2-v2-porting/README.md)
+- Parent designs: [EPIC-2](cdi-inhouse-percentiles.md), [EPIC-1](../2-v2-porting/README.md)
 - NDMC retirement of LST/NDVI: `cdi/docs/lst-ndvi-retirement-mail.md` (after the port)
 - Generic hub wiring: `drought-map-hub/run.sh`, `configure.sh`, `post-installation.sh`, `app/rundeck/templates/job_template.json`, `app/backend/api/v1/v1_setup/views.py:294-425`
 

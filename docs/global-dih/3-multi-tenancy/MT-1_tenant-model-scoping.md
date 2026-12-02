@@ -9,7 +9,7 @@
 **Effort**: ~7h (incl. agentic coding).
 **Depends on**: — (foundation for all of WS-3)
 
-> Mirrors Akvo MIS **MT-002**. This repo has **no** tenant concept today; see [WS-3 README](README.md) §3.
+> Mirrors Akvo MIS **MT-002**. This repo has **no** tenant concept today; see [WS-3 README](README.md) section 3.
 
 ---
 
@@ -61,4 +61,4 @@ Every row in the hub today is global to the instance. To serve many countries fr
 
 ## 7. References
 
-- [WS-3 README](README.md) §3; MIS MT-002. Repo models: `v1_users/models.py`, `v1_setup/models.py`, `v1_publication/models.py`, `v1_jobs/models.py`.
+- [WS-3 README](README.md) section 3; MIS MT-002. Repo models: `v1_users/models.py`, `v1_setup/models.py`, `v1_publication/models.py`, `v1_jobs/models.py`.

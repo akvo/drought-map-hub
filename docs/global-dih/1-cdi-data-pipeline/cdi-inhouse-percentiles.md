@@ -2,11 +2,11 @@
 
 ## Feature: In-house CDI input percentiles — any-country CDI pipeline
 
-**Task ID**: MC-2
+**Task ID**: EPIC-2
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-09-30
 **Status**: Draft. D-1 and D-2 are decided (2026-09-30), so the spike can start.
-**Repo affected**: `drought-map-hub/cdi` (generic hub), after the [CDP-0](CDP-0_port-eswatini-pipeline.md) port of `eswatini-droughtmap-hub-cdi`. Not this repo. The design lives here because it is the prerequisite of the [WS-2 plan](../2-v2-porting/README.md) (MC-1).
+**Repo affected**: `drought-map-hub/cdi` (generic hub), after the [CDP-0](CDP-0_port-eswatini-pipeline.md) port of `eswatini-droughtmap-hub-cdi`. Not this repo. The design lives here because it is the prerequisite of the [WS-2 plan](../2-v2-porting/README.md) (EPIC-1).
 **Builds on**: `eswatini-droughtmap-hub-cdi/docs/cdi-scale-fix-requirements.md`, `docs/lst-ndvi-retirement-mail.md`, and the generic hub `akvo/drought-map-hub` (`cdi/`).
 
 ---
@@ -189,22 +189,22 @@ The login model changes from generation 1's daily `wget` cookie refresh against 
 3. **A then B.** Send the email now. Run the B spike in parallel as the independence path.
 
 **Decision** (Iwan, 2026-09-30; sequence revised 2026-10-06; **in-house prioritised 2026-10-28**): **build in-house first, validate against NDMC's published files, treat NDMC's reply as a sharpener — never a blocker.**
-- Build the in-house pipeline now using the documented working defaults (§1.3, D-4, D-6, and the public references kept in an internal method-references note). Do **not** wait for NDMC to answer.
-- Self-validate against NDMC's already-published Eswatini files (CDP-5 / §9) — this needs no reply from NDMC.
+- Build the in-house pipeline now using the documented working defaults (section 1.3, D-4, D-6, and the public references kept in an internal method-references note). Do **not** wait for NDMC to answer.
+- Self-validate against NDMC's already-published Eswatini files (CDP-5 / section 9) — this needs no reply from NDMC.
 - Send NDMC the method questions + the CDP-5 report in parallel. Their answers refine the defaults and raise confidence; they do not gate execution.
 
 **Independence principle:** a deployment in `percentile_source: inhouse` must produce a CDI with **zero NDMC files and zero NDMC replies**. Anything that would block a run on NDMC is a bug, not a dependency. NDMC files are touched only by the CDP-5 comparison, never by the pipeline itself. (A single volunteer-scale source already failed once — the 2026 LST disruption — and NDMC may stop publishing the Southern-Africa percentiles at any time, which would break `ndmc` mode. In-house is the **continuity plan**, not a nice-to-have.)
 
 **Rationale**:
 - The business requirement is *every* country, so independence is the goal.
-- Our first validation does not need NDMC: their published Eswatini output is already our reference (§9, CDP-5).
+- Our first validation does not need NDMC: their published Eswatini output is already our reference (section 9, CDP-5).
 - Arriving with concrete numbers ("our Eswatini CDI matches yours X%; here is where it differs") is a smaller, clearer ask of NDMC than an open-ended request.
 
 **ESI first:** ESI carries the most method uncertainty (NDMC's ERA5 formula is not public, D-4), so the spike measures it first. If in-house ESI cannot be reconciled within a short timebox, drop ESI to weight 0 and re-weight (CDP-5 OQ-3) rather than wait.
 
 **Impact**:
 - The path-A "export more regions" request is dropped.
-- §11 production tasks 5–7 follow a passed **self-validation** (CDP-5) directly; they do not wait for NDMC's review.
+- section 11 production tasks 5–7 follow a passed **self-validation** (CDP-5) directly; they do not wait for NDMC's review.
 
 ### D-2: Baseline window — follow NDMC's 40-year rolling window where the data allows *(DECIDED 2026-09-30: per-component, 40 yrs for SPI/ESI/SM, 14 yrs for EVI2)*
 The brainstorm decision "baseline = all data from 2012" was based on the NDMC file listing. The NDMC mail shows that 2012 is only the **export** window. NDMC ranks against **40-year rolling histories**. Following NDMC therefore means:
@@ -242,9 +242,9 @@ The brainstorm decision "baseline = all data from 2012" was based on the NDMC fi
 
 ### D-4: ESI definition *(verify first in the spike)*
 - NDMC names the file `era5_esi` and says ESI is available "from both FLDAS and ERA".
-- FLDAS global has no PET variable (measured, §1.2), so the ERA5-Land route is the only one open to us.
+- FLDAS global has no PET variable (measured, section 1.2), so the ERA5-Land route is the only one open to us.
 - NDMC's ERA5 ESI formula is **not public**: there is no readme, repo or paper for it.
-- **Assumed**: ESI = the ET/PET ratio, standardised per calendar month, clipped at ±3σ, then Φ. The clipping comes from the published raster values (§1.3).
+- **Assumed**: ESI = the ET/PET ratio, standardised per calendar month, clipped at ±3σ, then Φ. The clipping comes from the published raster values (section 1.3).
 - **Known variable traps** (ECMWF documentation):
   - Since Nov 2021, ERA5-Land `pev` is **open-water (pan) evaporation** and "can give unrealistic results in arid conditions".
   - Plain ERA5 `pev` is underestimated over deserts and forests because of a known bug.
@@ -272,16 +272,16 @@ The brainstorm decision "baseline = all data from 2012" was based on the NDMC fi
 **Decision**: 2. The spike reports option 1 alongside it.
 
 **Rationale**:
-- NDMC's published maps look parametric (§1.3). Following NDMC means following that.
+- NDMC's published maps look parametric (section 1.3). Following NDMC means following that.
 - With EVI2's 14-year sample, an empirical rank can only produce 15 distinct values per pixel and month. Φ(z) produces continuous values.
 - Clipping at ±3 matches what NDMC's ESI shows.
 
 **Impact**: `rank_parameter` and its (N−1)/N ceiling bug are retired rather than fixed.
 
 ### D-7: Per-country product profile — the full CDI where the data supports it, SPI-only where it does not
-**Decision** (confirmed, NDMC-backed 2026-10-28): every country config declares which inputs it has, through the existing weights. A deployment whose weights leave only SPI publishes the result as a **rainfall drought index**, not a "CDI". MC-1 then labels the map accordingly.
+**Decision** (confirmed, NDMC-backed 2026-10-28): every country config declares which inputs it has, through the existing weights. A deployment whose weights leave only SPI publishes the result as a **rainfall drought index**, not a "CDI". EPIC-1 then labels the map accordingly.
 
-**Rationale**: §1.2b measured that small atoll states have no SM or ESI data at all. Blending in nodata, or reporting a "combined" index made from one input, would mislead users. NDMC's 2026-10-28 reply confirms this: at small-island scale most remotely-sensed inputs are not viable (they operate globally at ~4 km), and they rely on station data validated against first-order/mesonet stations.
+**Rationale**: section 1.2b measured that small atoll states have no SM or ESI data at all. Blending in nodata, or reporting a "combined" index made from one input, would mislead users. NDMC's 2026-10-28 reply confirms this: at small-island scale most remotely-sensed inputs are not viable (they operate globally at ~4 km), and they rely on station data validated against first-order/mesonet stations.
 
 **Impact**:
 - Antimeridian-safe bounds handling is required before Fiji (or any country crossing 180°) can run.
@@ -312,7 +312,7 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 ### Seeder/CLI Compatibility
 - [ ] `job.sh all|recent` keeps working in both modes.
 - [ ] New flags: `--rebuild-baseline` and `--compare-ndmc` (the spike's validation report).
-- [ ] Delete the dead code listed in §1.1 once 0110 supersedes it.
+- [ ] Delete the dead code listed in section 1.1 once 0110 supersedes it.
 
 ---
 
@@ -336,7 +336,7 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 
 ## 10. Open Questions
 
-- [x] **OQ-1 (D-1)**: Who sends the validation email to NDMC (contacts held privately) after the spike? The relationship runs through the Akvo leads. The email attaches the §9 comparison report and asks:
+- [x] **OQ-1 (D-1)**: Who sends the validation email to NDMC (contacts held privately) after the spike? The relationship runs through the Akvo leads. The email attaches the section 9 comparison report and asks:
   1. Does our method match yours? In particular: the ERA5 ESI formula and variables; Gaussian vs empirical percentiles; the baseline years.
   2. How do you reach 40 years for EVI2 (the "modelled backups")? The Jan/Jul/Aug gap is closed since 11 Aug 2026.
   3. Do you see any concern with the differences shown in the report?
@@ -368,7 +368,7 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 | 3 | Vectorised baseline + Gaussian percentile (and mid-rank for comparison), replacing `rank_parameter`, with unit tests; VNP13A3/VJ113A3 overlap check | S |
 | 4 | `--compare-ndmc` validation report for Eswatini 2012–2026 | S |
 
-| 4b | NDMC validation email with the §9 report attached (OQ-1) | S |
+| 4b | NDMC validation email with the section 9 report attached (OQ-1) | S |
 
 **Production** (only if the spike passes):
 
@@ -383,7 +383,7 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 ## 12. References
 
 - NDMC mail thread: `eswatini-droughtmap-hub-cdi/docs/lst-ndvi-retirement-mail.md` (lines 89–131: options and 40-year windows; line 440: nodata −1.0)
-- `eswatini-droughtmap-hub-cdi/docs/cdi-scale-fix-requirements.md` §3 (REQ-4: export-window request, not reprocessing)
+- `eswatini-droughtmap-hub-cdi/docs/cdi-scale-fix-requirements.md` section 3 (REQ-4: export-window request, not reprocessing)
 - Generic hub raw pipeline: `akvo/drought-map-hub` `cdi/src/cdi-scripts/` (STEP_0101–0303, `libs/spi_calculations.py`, `libs/statistics_operations.py:85-122`)
 - Suomi-NPP delivery ends 1 Nov 2026: https://www.earthdata.nasa.gov/data/alerts-outages/suomi-npp-data-product-delivery-cease-november-1-2026
 - ERA5-Land variable caveats: https://confluence.ecmwf.int/display/CKB/ERA5-Land%3A+data+documentation · ERA5 PET issue: https://forum.ecmwf.int/t/confluence-page-on-the-problems-of-the-potential-evapotranspiration-product-in-era5/2491

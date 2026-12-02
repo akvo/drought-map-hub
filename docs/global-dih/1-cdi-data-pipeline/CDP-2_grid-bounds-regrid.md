@@ -2,7 +2,7 @@
 
 ## Feature: Country grid, bounds snapping, antimeridian support, and regridding to 0.05°
 
-**Task ID**: CDP-2 (sub-task of [MC-2](cdi-inhouse-percentiles.md))
+**Task ID**: CDP-2 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
 **Status**: Draft
@@ -108,7 +108,7 @@ python cdi/src/cdi-scripts/snap_bounds.py path/to/country.geojson
 - STEP_0301 → 0303, the GeoNode upload and the hub's per-admin extraction all assume it.
 - It matches CHIRPS and NDMC's "calibrated to 5 km".
 
-**Impact**: MC-2 D-5 is unchanged.
+**Impact**: EPIC-2 D-5 is unchanged.
 
 ### D-2: 0–360° longitudes internally for antimeridian countries
 **Options**:
@@ -179,13 +179,13 @@ python cdi/src/cdi-scripts/snap_bounds.py path/to/country.geojson
 ## 10. Open Questions
 
 - [ ] **OQ-1**: Does GeoNode accept a GeoTIFF whose x-origin is above 180°, or must the Fiji export be split? To check in CDP-6. **— DEFERRED to CDP-6 (needs a GeoNode test); working default: assume the Fiji/antimeridian export must be split.**
-- [x] **OQ-2**: Small islands. A 0.05° cell (~30 km²) is larger than most atolls, and FLDAS/ERA5-Land have no land cells there (MC-2 §1.2b). This task only guarantees the grid; whether a CDI is meaningful there is MC-2 D-7. **— RESOLVED 2026-10-12: scope is grid-only; CDI fitness for small islands is covered by MC-2 D-7 (SPI-only profile).**
+- [x] **OQ-2**: Small islands. A 0.05° cell (~30 km²) is larger than most atolls, and FLDAS/ERA5-Land have no land cells there (EPIC-2 section 1.2b). This task only guarantees the grid; whether a CDI is meaningful there is EPIC-2 D-7. **— RESOLVED 2026-10-12: scope is grid-only; CDI fitness for small islands is covered by EPIC-2 D-7 (SPI-only profile).**
 
 ---
 
 ## 11. References
 
-- Parent design: [MC-2](cdi-inhouse-percentiles.md) D-5, D-7, §1.2b
+- Parent design: [EPIC-2](cdi-inhouse-percentiles.md) D-5, D-7, section 1.2b
 - Code: `cdi-scripts/libs/config_reader.py` (grid builder), `STEP_0100_ingest_ndmc_geotiffs.py:95-118` (window read), `libs/netcdf_functions.py` (`initialize_dataset`), `STEP_0303` (`res=0.05`)
 - Prior art: `akvo/drought-map-hub` `app/backend/api/v1/v1_setup/views.py:294-329` (bbox snapping)
 

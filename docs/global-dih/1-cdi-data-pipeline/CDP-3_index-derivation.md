@@ -2,7 +2,7 @@
 
 ## Feature: Index derivation — SPI, soil moisture, EVI2, ESI from raw fields
 
-**Task ID**: CDP-3 (sub-task of [MC-2](cdi-inhouse-percentiles.md))
+**Task ID**: CDP-3 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
 **Status**: Draft
@@ -133,7 +133,7 @@ python cdi/src/cdi-scripts/derive_indices.py --param {spi|sm|evi2|esi|all} --fro
 **Rationale**: both are VIIRS on sister satellites, so the bias may be negligible. A forced correction adds noise if it is.
 
 ### D-4: ESI is isolated as provisional
-**Rationale**: NDMC's ESI formula is unpublished (MC-2 D-4), and ERA5-Land `pev` has documented problems in arid areas.
+**Rationale**: NDMC's ESI formula is unpublished (EPIC-2 D-4), and ERA5-Land `pev` has documented problems in arid areas.
 
 **Impact**: ESI may run at weight 0 until NDMC answers. STEP_0301 already skips weight-0 inputs.
 
@@ -188,14 +188,14 @@ python cdi/src/cdi-scripts/derive_indices.py --param {spi|sm|evi2|esi|all} --fro
 
 - [ ] **OQ-1**: The ESI formula and variables. Is the z-score capped at ±3? **— PENDING: NDMC to confirm the ESI formula/variables; working default: ESI = ET/PET ratio, z-score per calendar month, clipped at ±3σ, then Φ.**
 - [x] **OQ-2**: What counts as a "significant" EVI2 sensor offset? Proposed: apply it where the mean offset is greater than 0.5 × the standard deviation of month-to-month EVI2 change. **— RESOLVED 2026-10-12: adopt the proposed rule.**
-- [ ] **OQ-3**: NDMC's "modelled backups" for EVI2. Should our pre-2012 history be modelled too, or is 14 years acceptable? D-2 in MC-2 says 14 years is acceptable for now. **— PENDING: NDMC to confirm the EVI2 long history; working default: 14-year EVI2 baseline, no pre-2012 modelled backfill.**
+- [ ] **OQ-3**: NDMC's "modelled backups" for EVI2. Should our pre-2012 history be modelled too, or is 14 years acceptable? D-2 in EPIC-2 says 14 years is acceptable for now. **— PENDING: NDMC to confirm the EVI2 long history; working default: 14-year EVI2 baseline, no pre-2012 modelled backfill.**
 - [ ] **OQ-4**: CHIRPS v3 and the SPI calibration period. **— PENDING: NDMC to confirm the CHIRPS version/SPI calibration; working default: CHIRPS-2.0 with its existing calibration.**
 
 ---
 
 ## 11. References
 
-- Parent design: [MC-2](cdi-inhouse-percentiles.md) D-4, D-6, §4.1
+- Parent design: [EPIC-2](cdi-inhouse-percentiles.md) D-4, D-6, section 4.1
 - Method references: kept in an internal method-references note (not in this repo).
 - Code: `cdi-scripts/libs/spi_calculations.py`, `STEP_0104_create_5km_soil_moisture_netcdf.py:110-122`
 - WMO (2012), *SPI User Guide*, WMO-No. 1090; Guttman (1999), https://doi.org/10.1111/j.1752-1688.1999.tb03592.x; Jiang et al. (2008), https://doi.org/10.1016/j.rse.2008.06.006

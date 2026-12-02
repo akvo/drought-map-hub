@@ -2,7 +2,7 @@
 
 ## Feature: Setup wizard — brand-colour picker + module toggles (GeoNode / weather / IKS)
 
-**Task ID**: DIH-9 (sub-task of [MC-1](README.md); frontend / UI-UX transition)
+**Task ID**: DIH-9 (sub-task of [EPIC-1](README.md); frontend / UI-UX transition)
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-29
 **Status**: Draft

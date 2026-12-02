@@ -53,4 +53,4 @@ With tenant anchors in place (MT-1), every tenant-owned read must return only th
 
 ## 7. References
 
-- [WS-3 README](README.md) §3; MIS MT-003.
+- [WS-3 README](README.md) section 3; MIS MT-003.

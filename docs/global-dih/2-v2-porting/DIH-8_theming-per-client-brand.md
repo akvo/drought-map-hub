@@ -2,7 +2,7 @@
 
 ## Feature: Per-client theming — configurable brand color, `tokens.js` as the baseline
 
-**Task ID**: DIH-8 (sub-task of [MC-1](README.md); frontend / UI-UX transition)
+**Task ID**: DIH-8 (sub-task of [EPIC-1](README.md); frontend / UI-UX transition)
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-29
 **Status**: Draft
@@ -58,7 +58,7 @@ Goal:
    - **Ant Design** — `src/app/layout.js` `<ConfigProvider theme={{ token: { colorPrimary: primary, colorLink: primary, ... } }}>` (and the Tabs ink/active colours that currently repeat the literal). SSR, so it is correct per render.
    - **CSS variable** — set `--primary-color: <primary>` once on `<body>` (inline style in `layout.js`, from the same resolved value). `globals.css` keeps `--primary-color` only as a static fallback default.
    - **Tailwind** — `tailwind.config.js` `colors.primary = "var(--primary-color)"` so every `text-primary`/`bg-primary` tracks the CSS var (Tailwind can't be per-request, but a CSS var makes it dynamic).
-5. **Eliminate stray literals** (relevant when DIH-10 ports Eswatini components): CSS and HTML-string contexts (ECharts/Leaflet tooltips, `globals.css`) read `var(--primary-color)`; JS chart option objects read the imported token or a runtime theme value; remove the rogue second `<ConfigProvider>` in `IksTab`. In the generic hub today only the three spots in §1 exist, so the generic sweep is small; the 63-literal sweep lands with the component port (DIH-10).
+5. **Eliminate stray literals** (relevant when DIH-10 ports Eswatini components): CSS and HTML-string contexts (ECharts/Leaflet tooltips, `globals.css`) read `var(--primary-color)`; JS chart option objects read the imported token or a runtime theme value; remove the rogue second `<ConfigProvider>` in `IksTab`. In the generic hub today only the three spots in section 1 exist, so the generic sweep is small; the 63-literal sweep lands with the component port (DIH-10).
 6. **Citizen-Weather** (`cw-theme.js`, `--edm-*`) — only if/when that sub-app is ported (DIH-10); drive its vars from the same resolved colour.
 
 The **drought-band palette** (`DROUGHT_CATEGORY_COLOR`) is explicitly left out — it is data semantics, not branding.

@@ -49,4 +49,4 @@ The single-tenant plan delivers config through one baked `appConfig` cookie from
 
 ## 7. References
 
-- [WS-3 README](README.md) §3, invariant 5; MIS MT-025/026; [DIH-8](../2-v2-porting/DIH-8_theming-per-client-brand.md), [DIH-10](../2-v2-porting/DIH-10_v2-ui-surface-port.md).
+- [WS-3 README](README.md) section 3, invariant 5; MIS MT-025/026; [DIH-8](../2-v2-porting/DIH-8_theming-per-client-brand.md), [DIH-10](../2-v2-porting/DIH-10_v2-ui-surface-port.md).
