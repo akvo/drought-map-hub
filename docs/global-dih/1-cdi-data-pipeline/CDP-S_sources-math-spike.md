@@ -55,7 +55,7 @@ Goal:
 - [ ] **SPI** added in the same run (pure raster, no auth): CHIRPS-2.0 3-month gamma fit → z → Φ.
 - [ ] Baseline is enough years to standardise ([EPIC-2 D-2](cdi-inhouse-percentiles.md#5-decision-log): ~40 yr for ESI/SPI), computed inline — no stored baseline file, no `STEP_0100` contract.
 - [ ] Compared only on a **handful of target months**, on cells valid on both sides.
-- [ ] NDMC files read **directly** from `Regional_Percentiles/Southern_Africa`, never GeoNode (the archive and GeoNode hold different vintages for the same month — [CDP-5 D-2](CDP-5_eswatini-validation.md#5-decision-log)).
+- [ ] NDMC files read **directly** from `Regional_Percentiles/Southern_Africa` (NDMC's authoritative published files) — never a cached or re-published copy, which can be a different vintage for the same month (0/59 cells matched once; [CDP-5 D-2](CDP-5_eswatini-validation.md#5-decision-log)).
 - [ ] Prints per month: Pearson r, mean bias (percentile points), D-class same-class % (hub cut-offs 0.30/0.20/0.10/0.05/0.02).
 
 ### Explicitly out of scope (the production build, not evidence)
@@ -90,7 +90,7 @@ scratch/  (anywhere on the laptop; not under cdi/, not committed)
 
 ```bash
 # one throwaway entrypoint; creds via the usual env (ECMWF_API_KEY, EARTHDATA_*)
-python spike_compare.py --months 2024-01,2024-07,2025-01 --params esi,spi
+python spike_compare.py --months 2016-02,2022-01,2022-07 --params esi,spi
 #   → fetches raw + baseline for Eswatini, derives, percentiles,
 #     fetches NDMC published files, prints r / bias / same-class % per month
 ```
@@ -112,9 +112,8 @@ exist yet.
 the same run and acts as a control — if ESI disagrees but SPI agrees, the problem is isolated
 to the ESI formula, not the sources or the percentile math.
 
-### D-3: Compare vs NDMC published files, never GeoNode
-**Rationale**: the GeoTIFF archive and GeoNode hold different vintages for the same month
-([CDP-5 D-2](CDP-5_eswatini-validation.md#5-decision-log) records this — 0/59 cells matched for one month). For a throwaway check there's no need to checksum-pin the reference;
+### D-3: Compare against NDMC's authoritative published files, not a cached copy
+**Rationale**: the same month can exist in more than one vintage once a map has been re-published or re-ingested ([CDP-5 D-2](CDP-5_eswatini-validation.md#5-decision-log) measured 0/59 cells matching across two such copies). Always read the reference straight from NDMC's `Regional_Percentiles`. For a throwaway check there's no need to checksum-pin the reference;
 that pinning is [CDP-5](CDP-5_eswatini-validation.md)'s job, for when the numbers go to NDMC.
 
 ---
@@ -175,11 +174,19 @@ The full unit matrix (ties, gaps, all-missing pixel, Inkhundla aggregation) live
 
 ## 10. Open Questions
 
-- [ ] **OQ-1**: How many / which target months? Proposed: ~3 spread across seasons (e.g. a wet, a dry, a drought month). More only if the signal is ambiguous.
-- [ ] **OQ-2**: Read of the number → next move:
+- [x] **OQ-1**: How many / which target months? **— RESOLVED 2026-12-02: three months, one per condition — `2016-02` (peak of the 2015–16 El Niño drought; Eswatini declared a national emergency), `2022-01` (a normal wet-season month), `2022-07` (a normal dry-season month). Add more only if the signal is ambiguous.** (Confirm `2016-02` against NDMC's own drought record when fetching; swap for another documented Eswatini drought month if NDMC's files don't cover it.)
+- [x] **OQ-2**: Read of the number → next move: **— RESOLVED 2026-12-02: adopt the reading rule below as written.**
   - **ESI r ≳ 0.8** → source variable and ESI math are right; start the build ([CDP-0](CDP-0_port-eswatini-pipeline.md) → [CDP-6](CDP-6_pipeline-integration.md)) with the ESI question largely settled.
   - **ESI low, SPI high** → sources/percentile math fine; the ESI *formula* is the problem. Take [EPIC-2 D-4](cdi-inhouse-percentiles.md#5-decision-log)'s fallback (ask NDMC for the formula, or ESI → weight 0) **before** building.
   - **Both low** → stop; the percentile method or baseline is wrong. Fix the approach before any production code exists.
+- [x] **OQ-3**: Which baseline window, so in-house percentiles are comparable to NDMC's published vintage? **— RESOLVED 2026-12-02 (working default):** one fixed 40-year window `1981–2020` (CHIRPS starts 1981) for all three target months, recorded in the output. Fetch feasibility is confirmed — SPI/CHIRPS needs no auth ([EPIC-2 section 1.2](cdi-inhouse-percentiles.md#12-access-facts-measured-on-2026-09-30)); ESI/ERA5-Land verified downloadable via CDS on 2026-12-02 ([EPIC-2 OQ-4](cdi-inhouse-percentiles.md#10-open-questions)). Batch the CDS fetch per-year (queue ~6.5 min/request); the spike needs `cdsapi` (not on the host; hub has `cdsapi==0.7.7`). **Residual, non-blocking:** NDMC ranks against a 40-year *rolling* window whose exact end-year is not published ([EPIC-2 D-2](cdi-inhouse-percentiles.md#5-decision-log)), so a fixed window won't match it exactly — a *uniform* bias across months is the signature of that mismatch, not a method error (read it per OQ-2). NDMC's answer only sharpens the window; it never blocks the spike.
+- [x] **OQ-4**: Grid co-registration with NDMC. **— RESOLVED 2026-12-02 (verified against a real NDMC-derived file):** NDMC's grid is EPSG:4326, 0.05°, with cell **edges on multiples of 0.05°** — so **centres at …025 / …075** (measured from the Eswatini ESI export: origin edge `30.65 / −25.65`, 44×44, centres `30.675…`). The hub's `config_reader` steps 0.05° directly from the `bounds` values as cell **centres**, so it co-registers with NDMC **iff the bounds sit on NDMC's centre lattice (…025 / …075)**. **Default:** read the NDMC file's transform and snap the grid to its origin, regrid only our raw inputs onto that grid, never resample the NDMC side. The CDP-S Eswatini bounds (`30.675`, `−27.825`, …) already sit on that lattice → the spike aligns with no resampling. **⚠️ Caveat for later:** this only holds when a country's bounds sit on NDMC's centre lattice (…025 / …075). Bounds set to whole or quarter degrees land **half a cell (0.025°) off** — e.g. the placeholder test config currently in `cdi/` (left over from the v2-porting work) — shifting an in-house-vs-NDMC comparison by one half-cell until they are snapped (`snap_bounds`, [EPIC-2 D-5](cdi-inhouse-percentiles.md#5-decision-log)). Not a CDP-S concern (the Eswatini bounds are already aligned), but enforce it in [CDP-2](CDP-2_grid-bounds-regrid.md) / onboarding.
+- [x] **OQ-5**: Unit & nodata alignment. NDMC files are 0–100 with nodata `−1.0`; in-house is 0–1 with nodata `−9999`. **— RESOLVED 2026-12-02 (code-grounded, verified against [`get_category`](../../../app/backend/api/v1/v1_publication/utils.py) and a real NDMC-derived file: hub works in 0–1, `round(value, 3)`, `value < 0` → No Data):**
+  - **Scale**: convert NDMC `÷100` → 0–1, so both sides share the hub's 0–1 convention and D-class cut-offs apply directly.
+  - **Nodata**: mask NDMC `< 0` (the `−1.0` fill) **and** in-house `−9999`; compute everything only on cells valid on **both** sides.
+  - **D-class**: reuse the hub's `get_category` as-is (round to 3 decimals, negative = No Data) so the spike's classes match production ([CDP-5 section 6](CDP-5_eswatini-validation.md#6-typeconstant-mappings)) — not a re-implementation.
+  - **Metrics**: Pearson `r` on the 0–1 values; **mean bias in percentile points = (in-house − NDMC) × 100**.
+- [ ] **OQ-6**: ERA5-Land `pev` definition break (Nov 2021, now open-water — [EPIC-2 D-4](cdi-inhouse-percentiles.md#5-decision-log)). A 40-year baseline spans both definitions, so 2022 target months are standardised against a mixed baseline → expected ESI bias. **Working default: accept it for the spike; do not correct it. If ESI is the only failing component and its bias concentrates in post-2021 months, that implicates the `pev` break, not our formula. Proper handling is deferred to [CDP-1](CDP-1_raw-data-fetch.md) / [CDP-3](CDP-3_index-derivation.md).**
 
 ---
 
