@@ -2,11 +2,25 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from utils.soft_deletes_model import SoftDeletes
 from api.v1.v1_users.models import SystemUser
-from api.v1.v1_publication.constants import PublicationStatus
+from api.v1.v1_publication.constants import (
+    PublicationStatus,
+    VALIDATABLE_CATEGORIES,
+)
 
 
 class Administration(models.Model):
     name = models.CharField(max_length=100, null=False)
+    # Optional descriptive fields consumed by optional feature modules: the
+    # weather module's confidence groups stations by ``region``; Insights
+    # groups by ``zone``. Nullable and country-agnostic (no instance-specific
+    # zone choices); populated by the per-instance administration seeder /
+    # weather spatial-join. Unset with those modules off.
+    region = models.CharField(max_length=50, null=True, blank=True)
+    zone = models.CharField(max_length=50, null=True, blank=True)
+    # Equal-area polygon size, used by the risk-level/brief headers.
+    # Nullable: an unseeded row omits the km2 rather than showing 0;
+    # populated by the per-instance administration seeder.
+    area_km2 = models.FloatField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(null=True, blank=True)
 
@@ -162,3 +176,55 @@ class Raster(models.Model):
     class Meta:
         db_table = "rasters"
         indexes = [models.Index(fields=["category", "year_month"])]
+
+
+class ValidationDecision(models.Model):
+    """One validation decision per (publication, administration) (DIH-10 C).
+
+    Additive audit/history table. ``Publication.validated_values`` stays the
+    published projection the map, exports and browse read; the decision
+    endpoint writes both, so nothing downstream changes. This table is
+    authoritative for history; validated_values is authoritative for what is
+    published.
+    """
+
+    publication = models.ForeignKey(
+        Publication,
+        on_delete=models.CASCADE,
+        related_name="validation_decisions",
+    )
+    administration = models.ForeignKey(
+        Administration,
+        on_delete=models.CASCADE,
+        related_name="validation_decisions",
+    )
+    # Null only while a draft has no pick yet.
+    category = models.IntegerField(
+        choices=VALIDATABLE_CATEGORIES, null=True, blank=True
+    )
+    reasoning = models.TextField(null=True, blank=True)
+    is_draft = models.BooleanField(default=True)
+    # Snapshot of the reviewer majority at submit time — never recomputed.
+    majority_category = models.IntegerField(null=True, blank=True)
+    is_override = models.BooleanField(default=False)
+    validated_by = models.ForeignKey(
+        SystemUser, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    validated_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return (
+            f"ValidationDecision: {self.publication_id}"
+            f"/{self.administration_id}"
+        )
+
+    class Meta:
+        db_table = "validation_decisions"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["publication", "administration"],
+                name="uniq_validation_decision_per_administration",
+            )
+        ]

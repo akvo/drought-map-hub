@@ -52,6 +52,12 @@ API_APPS = [
     "api.v1.v1_setup",
     "api.v1.v1_geonode",
     "api.v1.v1_datasets",
+    # Optional feature modules (DIH-2): installed always so their migrations
+    # run (they hold FKs to Administration); gated on/off via DIH_MODULES.
+    "api.v1.v1_weather",
+    "api.v1.v1_iks",
+    "api.v1.v1_indicators",
+    "api.v1.v1_risk_level",
 ]
 
 # Add third party apps below
