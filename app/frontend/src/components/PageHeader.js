@@ -33,9 +33,14 @@ const PageHeader = ({
   className = "",
 }) => {
   return (
+    // No `-mt-3` here (REF has it): REF's AppShell wraps content in a
+    // `container … pt-3` buffer that -mt-3 cancels. The hub renders PageHeader
+    // pages directly under the navbar with no such pt-3, so -mt-3 would pull
+    // this white band up over the navbar's bottom edge (a white strip across
+    // the active nav tab). Flush (mt-0) is REF's net result.
     <section
       className={classNames(
-        "relative left-1/2 w-screen -translate-x-1/2 -mt-3 overflow-hidden bg-white px-4 pb-24 pt-16 sm:px-8 md:px-12 xl:px-20",
+        "relative left-1/2 w-screen -translate-x-1/2 overflow-hidden bg-white px-4 pb-24 pt-16 sm:px-8 md:px-12 xl:px-20",
         className,
       )}
     >
