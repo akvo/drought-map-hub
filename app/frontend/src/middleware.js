@@ -2,9 +2,27 @@ import { NextResponse } from "next/server";
 import { auth } from "./lib";
 import { USER_ROLES } from "./static/config";
 
-const protectedRoutes = ["/profile", "/publications", "/reviews", "/settings"];
+const protectedRoutes = [
+  "/profile",
+  "/publications",
+  "/validations",
+  "/reviews",
+  "/settings",
+  "/activity-library",
+  "/brief-builder",
+];
 const authRoutes = ["/login"];
-const publicRoutes = ["/", "/about", "/browse", "/compare"];
+const publicRoutes = [
+  "/",
+  "/about",
+  "/browse",
+  "/compare",
+  "/methodology",
+  "/detailed-insights",
+  // The /citizen-weather landing is the observer magic-link sign-in page and
+  // is public; its /observe and /admin subroutes are gated below.
+  "/citizen-weather",
+];
 
 export default async function middleware(request) {
   const session = request.cookies.get("currentUser")?.value;
@@ -71,6 +89,26 @@ export default async function middleware(request) {
   if (!session && protectedRoutes.includes(pathName)) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
+  // Detailed insights is public, but its Risk Level subroute is signed-in-only
+  // (the tab carries `signedIn: true`). Hiding the tab is not enough — gate the
+  // URL too, so typing it does not reach the page without a session.
+  if (!session && pathName.startsWith("/detailed-insights/risk-level")) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+  // CitizenWeather (optional weather module). The observer app (/observe) needs
+  // a session; observers arrive via an emailed magic link, so bounce them to
+  // the /citizen-weather sign-in landing (public) rather than the password
+  // /login. The CS admin needs a session; the finer authorization — admin role
+  // OR the user's manages_citizen_science grant, which is not in the session
+  // token — is enforced by the page's <Can a="CitizenScience"> and the backend
+  // IsCitizenScienceManager (403), so middleware gates on session only here.
+  // The module on/off flag is gated client-side via useModule("weather").
+  if (!session && pathName.startsWith("/citizen-weather/observe")) {
+    return NextResponse.redirect(new URL("/citizen-weather", request.url));
+  }
+  if (!session && pathName.startsWith("/citizen-weather/admin")) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
   if (session) {
     if (authRoutes.includes(pathName)) {
       return NextResponse.redirect(new URL("/profile", request.url));
@@ -99,6 +137,7 @@ export default async function middleware(request) {
       (role !== USER_ROLES.reviewer && pathName.startsWith("/reviews")) ||
       (role !== USER_ROLES.admin &&
         (pathName.startsWith("/publications") ||
+          pathName.startsWith("/validations") ||
           pathName.startsWith("/settings")))
     ) {
       return NextResponse.redirect(new URL("/unauthorized", request.url));
