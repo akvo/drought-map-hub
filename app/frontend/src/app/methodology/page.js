@@ -3,8 +3,8 @@ import {
   ContentSection,
   FeatureItem,
   FeedbackSection,
-  Navbar,
   PageHeader,
+  PublicShell,
   SectionLine,
 } from "@/components";
 import { DroughtScore } from "@/components/DS";
@@ -130,8 +130,7 @@ const MethodologyPage = async () => {
   ];
 
   return (
-    <div className="w-full min-h-screen">
-      <Navbar session={session} />
+    <PublicShell session={session}>
       <div className="container w-full">
         <PageHeader
           title={heroConfig.title}
@@ -213,7 +212,7 @@ const MethodologyPage = async () => {
           <FeedbackSection />
         </div>
       </div>
-    </div>
+    </PublicShell>
   );
 };
 

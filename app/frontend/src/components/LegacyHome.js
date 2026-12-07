@@ -1,6 +1,6 @@
 import dynamic from "next/dynamic";
 import { api, auth, getAppConfig } from "@/lib";
-import { FeedbackSection, LogoSection, Navbar } from "@/components";
+import { FeedbackSection, LogoSection, PublicShell } from "@/components";
 import Link from "next/link";
 import { Button } from "antd";
 import { CaretRight } from "@/components/Icons";
@@ -25,8 +25,7 @@ const LegacyHome = async () => {
   const { data } = await api("GET", "/maps?page_size=1");
   const map = data?.[0] || {};
   return (
-    <div className="w-full min-h-screen">
-      <Navbar session={session} />
+    <PublicShell session={session}>
       <div className="container w-full h-full relative space-y-4 xl:space-y-8 pt-3 pb-9">
         <div className="w-full space-y-2">
           <div className="w-full border-b border-b-neutral-200 pb-4">
@@ -72,7 +71,7 @@ const LegacyHome = async () => {
       </div>
       <LogoSection />
       <FeedbackSection />
-    </div>
+    </PublicShell>
   );
 };
 

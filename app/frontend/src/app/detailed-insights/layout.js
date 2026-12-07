@@ -1,5 +1,5 @@
 import { auth } from "@/lib";
-import { Navbar } from "@/components";
+import { PublicShell } from "@/components";
 import InsightsContextProvider from "@/context/InsightsContextProvider";
 import InsightsShell from "./InsightsShell";
 
@@ -13,12 +13,11 @@ const DetailedInsightsLayout = async ({ children }) => {
   const session = await auth.getSession();
 
   return (
-    <div className="w-full">
-      <Navbar session={session} />
+    <PublicShell session={session} className="w-full">
       <InsightsContextProvider>
         <InsightsShell isSignedIn={Boolean(session)}>{children}</InsightsShell>
       </InsightsContextProvider>
-    </div>
+    </PublicShell>
   );
 };
 

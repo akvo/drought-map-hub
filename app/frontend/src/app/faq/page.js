@@ -2,8 +2,8 @@ import { auth, getAppConfig } from "@/lib";
 import {
   ContentSection,
   FeedbackSection,
-  Navbar,
   PageHeader,
+  PublicShell,
   SectionLine,
 } from "@/components";
 import { APP_SETTINGS } from "@/static/config";
@@ -39,8 +39,7 @@ const FaqPage = async () => {
   const appName = appConfig?.name || APP_SETTINGS.title;
 
   return (
-    <div className="w-full min-h-screen">
-      <Navbar session={session} />
+    <PublicShell session={session}>
       <div className="container w-full">
         <PageHeader
           title="Frequently asked questions"
@@ -63,7 +62,7 @@ const FaqPage = async () => {
           <FeedbackSection />
         </div>
       </div>
-    </div>
+    </PublicShell>
   );
 };
 

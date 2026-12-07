@@ -2,8 +2,8 @@ import { auth, getAppConfig } from "@/lib";
 import {
   ContentSection,
   FeedbackSection,
-  Navbar,
   PageHeader,
+  PublicShell,
 } from "@/components";
 import { APP_SETTINGS } from "@/static/config";
 
@@ -15,8 +15,7 @@ const PrivacyPolicyPage = async () => {
   const appName = appConfig?.name || APP_SETTINGS.title;
 
   return (
-    <div className="w-full min-h-screen">
-      <Navbar session={session} />
+    <PublicShell session={session}>
       <div className="container w-full">
         <PageHeader
           title="Privacy policy"
@@ -48,7 +47,7 @@ const PrivacyPolicyPage = async () => {
           <FeedbackSection />
         </div>
       </div>
-    </div>
+    </PublicShell>
   );
 };
 

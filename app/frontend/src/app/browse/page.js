@@ -1,6 +1,6 @@
 import dynamic from "next/dynamic";
 import { api, auth, getAppConfig } from "@/lib";
-import { FeedbackSection, LogoSection, Navbar } from "@/components";
+import { FeedbackSection, LogoSection, PublicShell } from "@/components";
 
 import dayjs from "dayjs";
 import advancedFormat from "dayjs/plugin/advancedFormat";
@@ -27,8 +27,7 @@ const BrowsePage = async ({ searchParams }) => {
   const activeMap = await api("GET", `/map/${mapID}`);
 
   return (
-    <div className="w-full min-h-screen">
-      <Navbar session={session} />
+    <PublicShell session={session}>
       <div className="container w-full h-full relative space-y-4 xl:space-y-8 pt-3 pb-9">
         <div className="w-full space-y-2">
           <div className="w-full border-b border-b-neutral-200 pb-4">
@@ -63,7 +62,7 @@ const BrowsePage = async ({ searchParams }) => {
       </div>
       <LogoSection />
       <FeedbackSection />
-    </div>
+    </PublicShell>
   );
 };
 

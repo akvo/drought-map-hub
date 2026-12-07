@@ -1,6 +1,6 @@
 import dynamic from "next/dynamic";
 import { api, auth, getAppConfig } from "@/lib";
-import { FeedbackSection, Navbar } from "@/components";
+import { FeedbackSection, PublicShell } from "@/components";
 import LegacyHome from "@/components/LegacyHome";
 import { PrintContextProvider } from "@/context";
 import "./print.css";
@@ -130,33 +130,34 @@ const NationalOverview = async () => {
 
   return (
     <PrintContextProvider>
-      <Navbar session={session} />
-      <div className="w-full" id="overview-print-area">
-        <div className="relative w-screen left-1/2 -translate-x-1/2 min-h-[300px]">
-          <HeroSection hero={hero} />
-        </div>
+      <PublicShell session={session} className="w-full">
+        <div className="w-full" id="overview-print-area">
+          <div className="relative w-screen left-1/2 -translate-x-1/2 min-h-[300px]">
+            <HeroSection hero={hero} />
+          </div>
 
-        <div
-          className="relative w-screen left-1/2 -translate-x-1/2 pt-8 pb-16 min-h-[600px]"
-          style={{ backgroundColor: "#ECEFF8" }}
-        >
-          <div className="container mx-auto px-4 -mt-32 flex flex-col gap-6 overview-print-sections">
-            <BreakdownByZones
-              regionsData={regionsData}
-              climaticData={climaticData}
-            />
-            <DroughtMapSection
-              mapId={map?.id}
-              dates={dates}
-              validatedValues={validatedValues}
-              metrics={metrics}
-              mapData={mapData}
-            />
-            <ResponseActivities responseActivities={responseActivities} />
-            <FeedbackSection />
+          <div
+            className="relative w-screen left-1/2 -translate-x-1/2 pt-8 pb-16 min-h-[600px]"
+            style={{ backgroundColor: "#ECEFF8" }}
+          >
+            <div className="container mx-auto px-4 -mt-32 flex flex-col gap-6 overview-print-sections">
+              <BreakdownByZones
+                regionsData={regionsData}
+                climaticData={climaticData}
+              />
+              <DroughtMapSection
+                mapId={map?.id}
+                dates={dates}
+                validatedValues={validatedValues}
+                metrics={metrics}
+                mapData={mapData}
+              />
+              <ResponseActivities responseActivities={responseActivities} />
+              <FeedbackSection />
+            </div>
           </div>
         </div>
-      </div>
+      </PublicShell>
     </PrintContextProvider>
   );
 };
