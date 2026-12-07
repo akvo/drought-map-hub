@@ -13,3 +13,14 @@ export { default as Footer } from "./Footer";
 export { default as SelectDate } from "./SelectDate";
 export { default as LogoSection } from "./LogoSection";
 export { default as FeedbackSection } from "./FeedbackSection";
+// DIH-10 Phase A — v2 shell + design-system primitives.
+export * from "./DS";
+// DIH-10 Phase C — v2 review queue.
+export * from "./Review";
+// DIH-10 Phase C — v2 validation queue.
+export * from "./Validation";
+export { default as PageHeader } from "./PageHeader";
+export { default as TabButtons } from "./TabButtons";
+export { default as ContentSection } from "./ContentSection";
+export { default as SectionLine } from "./SectionLine";
+export { default as FeatureItem } from "./FeatureItem";

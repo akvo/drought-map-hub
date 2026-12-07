@@ -8,6 +8,7 @@ import classNames from "classnames";
 import { Footer } from "@/components";
 import { APP_SETTINGS } from "@/static/config";
 import { getAppConfig, resolveTheme } from "@/lib";
+import antTheme from "@/static/ant-theme";
 
 export async function generateMetadata() {
   const appConfig = await getAppConfig();
@@ -34,6 +35,19 @@ export default async function RootLayout({ children }) {
           "--primary-color": theme.background,
           "--primary-foreground": theme.foreground,
           "--primary-active": theme.active,
+          // DIH-10: the v2 design needs a fuller brand ramp. Derive it from the
+          // wizard-chosen --primary-color so any theme recolours the whole UI
+          // (no per-preset ramp to maintain). Defined on <body> next to
+          // --primary-color so descendants resolve them against the live value.
+          "--primary-dark":
+            "color-mix(in srgb, var(--primary-color) 55%, #000)",
+          "--primary-muted":
+            "color-mix(in srgb, var(--primary-color) 82%, #000)",
+          "--primary-light":
+            "color-mix(in srgb, var(--primary-color) 58%, #fff)",
+          "--primary-tint":
+            "color-mix(in srgb, var(--primary-color) 10%, #fff)",
+          "--primary-100": "color-mix(in srgb, var(--primary-color) 25%, #fff)",
         }}
         className={classNames(
           "antialiased",
@@ -44,40 +58,7 @@ export default async function RootLayout({ children }) {
       >
         <AppContextProvider appConfig={appConfig}>
           <AntdRegistry>
-            <ConfigProvider
-              theme={{
-                token: {
-                  borderRadius: 0,
-                  fontFamily: "inherit",
-                  fontFamilyCode: "--font-geist-sans",
-                  colorPrimary: theme.button,
-                  colorLink: theme.link,
-                },
-                components: {
-                  Form: {
-                    itemMarginBottom: 16,
-                  },
-                  Tabs: {
-                    inkBarColor: theme.link,
-                    itemActiveColor: theme.link,
-                    itemColor: "#3E4958",
-                    itemHoverColor: "#3E4958",
-                    itemSelectedColor: theme.link,
-                    titleFontSize: 16,
-                    titleFontSizeLG: 20,
-                    titleFontSizeSM: 16,
-                  },
-                  Table: {
-                    cellPaddingInline: 8,
-                    cellPaddingBlock: 4,
-                  },
-                  Descriptions: {
-                    labelBg: "#f1f5f9",
-                    titleColor: "#020618",
-                  },
-                },
-              }}
-            >
+            <ConfigProvider theme={antTheme(theme)}>
               {children}
               <Footer appName={appConfig?.name || APP_SETTINGS.title} />
             </ConfigProvider>
