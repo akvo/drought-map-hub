@@ -6,71 +6,51 @@ exports[`HomePage renders correctly & match with the snapshot 1`] = `
     class="w-full bg-primary"
   >
     <div
-      class="w-full container flex flex-row justify-between items-center"
+      class="w-full px-8 flex flex-row justify-between items-center"
     >
       <nav
-        class="text-base"
+        class="flex flex-row items-center text-base"
       >
         <a
-          class="text-neutral-50"
+          class="inline-flex items-center h-[69px] px-4 text-xs font-semibold text-primary-foreground transition-colors duration-300 hover:bg-primary-active"
           href="/"
         >
-          <button
-            class="px-6 py-3 transition-colors duration-300 text-primary-foreground hover:bg-primary-active"
-          >
-            National overview
-          </button>
+          National overview
         </a>
         <a
-          class="text-neutral-50"
+          class="inline-flex items-center h-[69px] px-4 text-xs font-semibold text-primary-foreground transition-colors duration-300 hover:bg-primary-active"
           href="/detailed-insights"
         >
-          <button
-            class="px-6 py-3 transition-colors duration-300 text-primary-foreground hover:bg-primary-active"
-          >
-            Detailed insights
-          </button>
+          Detailed insights
         </a>
       </nav>
       <div
-        class="flex flex-row items-center"
+        class="flex flex-row items-center gap-4"
       >
         <nav
-          class="text-base"
+          class="flex flex-row items-center text-base"
         >
           <a
-            class="text-neutral-50"
+            class="inline-flex items-center h-[69px] px-4 text-xs font-semibold text-primary-foreground transition-colors duration-300 hover:bg-primary-active"
             href="/brief-builder"
           >
-            <button
-              class="px-6 py-3 transition-colors duration-300 text-primary-foreground hover:bg-primary-active"
-            >
-              Brief Builder
-            </button>
+            Brief Builder
           </a>
           <a
-            class="text-neutral-50"
+            class="inline-flex items-center h-[69px] px-4 text-xs font-semibold text-primary-foreground transition-colors duration-300 hover:bg-primary-active"
             href="/activity-library"
           >
-            <button
-              class="px-6 py-3 transition-colors duration-300 text-primary-foreground hover:bg-primary-active"
-            >
-              Activity Library
-            </button>
+            Activity Library
           </a>
           <a
-            class="text-neutral-50"
+            class="inline-flex items-center h-[69px] px-4 text-xs font-semibold text-primary-foreground transition-colors duration-300 hover:bg-primary-active"
             href="/about"
           >
-            <button
-              class="px-6 py-3 transition-colors duration-300 text-primary-foreground hover:bg-primary-active"
-            >
-              About
-            </button>
+            About
           </a>
         </nav>
         <div
-          class="w-fit px-4"
+          class="w-fit"
         >
           <a
             aria-label="Profile"
