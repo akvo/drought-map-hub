@@ -91,7 +91,7 @@ Each already has a working default, so none blocks execution (in-house-first, EP
 | Percentile method (Gaussian vs empirical) and the rolling 40-year window | Gaussian, refreshed yearly | CDP-4, CDP-5 |
 | EVI2 long history / sensor transition (NOAA-20/21) | 14-year VIIRS baseline | CDP-1, CDP-3 |
 | Soil-moisture layer weights (FLDAS 0–100 cm) | 0.1/0.3/0.6 root zone | CDP-3 |
-| CHIRPS version (v2 vs v3) and SPI calibration | CHIRPS-2.0 | CDP-1, CDP-3 |
+| ~~CHIRPS version (v2 vs v3)~~ **resolved 2026-12-07 (CDP-S): CHIRPS-3.0** — v3.0 matches NDMC (SPI median r 0.96 vs 0.58 on v2.0); normals move to v3.0 too | CHIRPS-3.0 | CDP-1, CDP-3 |
 | Example download/processing code from NDMC | not needed | CDP-1 |
 | Small-island suitability | answered 2026-10-28 (station-based) | EPIC-2 D-7, CDP-6 |
 
@@ -104,6 +104,7 @@ Each already has a working default, so none blocks execution (in-house-first, EP
 | NDMC `Regional_Percentiles` lists only `Southern_Africa` | 2026-09-30 |
 | All four NDMC inputs now start in 2012, and EVI2 has all 12 months (backfilled 11 Aug 2026) | 2026-10-06 |
 | CHIRPS-2.0 COG windowed read gives Eswatini as 44×44 cells, with no full download | 2026-10-12 |
+| In-house SPI matches NDMC's `chirps_spi_3mn` on **CHIRPS v3.0** (median r 0.96), not v2.0 (0.58) — so NDMC uses v3.0 | 2026-12-07 |
 | FLDAS bbox subset via Earthdata Cloud OPeNDAP is 45 KB per month; the on-prem `hydro1` OPeNDAP returns 410 | 2026-09-30 |
 | FLDAS global has no PET variable, so ESI needs ERA5(-Land) | 2026-09-30 |
 | Earthdata login (hub `.env`) reaches LP DAAC and GES DISC | 2026-09-30 |

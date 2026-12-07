@@ -89,11 +89,20 @@ NDMC_DATASET = {"esi": "era5_esi_1mn", "spi": "chirps_spi_3mn"}
 # NDMC files: 0–100, nodata −1.0 (CDP-S OQ-5).
 NDMC_SCALE = 100.0
 
-# CHIRPS-2.0 monthly COG — windowed /vsicurl read, no full download (CDP-1).
-CHIRPS_COG = (
-    "https://data.chc.ucsb.edu/products/CHIRPS/v2.0/global_monthly/cogs/"
-    "chirps-v2.0.{year}.{month:02d}.cog"
-)
+# CHIRPS monthly COGs — windowed /vsicurl read, no full download (CDP-1).
+# v3.0 is the A/B against v2.0 for the SPI dry-season bias (REPORT rec #1);
+# both start 1981, so the baseline window is identical. Note the different
+# directory layout between versions.
+CHIRPS_COG = {
+    "v2.0": (
+        "https://data.chc.ucsb.edu/products/CHIRPS/v2.0/global_monthly/"
+        "cogs/chirps-v2.0.{year}.{month:02d}.cog"
+    ),
+    "v3.0": (
+        "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/"
+        "cogs/chirps-v3.0.{year}.{month:02d}.cog"
+    ),
+}
 
 # ERA5-Land monthly means via CDS (CDP-1 §6; licence accepted 2026-12-02).
 CDS_DATASET = "reanalysis-era5-land-monthly-means"
@@ -351,21 +360,24 @@ def read_ndmc(param: str, year: int, month: int):
 # CHIRPS — windowed /vsicurl COG read, cached raw to scratch.
 # ---------------------------------------------------------------------------
 
-def read_chirps_window(year: int, month: int):
+def read_chirps_window(year: int, month: int, version: str = "v2.0"):
     """Return (precip mm array with NaN nodata, affine transform, crs).
 
     Windowed /vsicurl read of the monthly COG over the padded Eswatini bbox;
-    the raw window is cached to scratch so re-runs transfer nothing.
+    the raw window is cached to scratch (per version) so re-runs transfer
+    nothing.
     """
     import rasterio
 
-    cache = fetch_scratch_dir("chirps") / f"chirps_{year}{month:02d}.npz"
+    cache = (
+        fetch_scratch_dir("chirps", version) / f"chirps_{year}{month:02d}.npz"
+    )
     if cache.exists():
         z = np.load(cache, allow_pickle=True)
         from affine import Affine
         return z["arr"], Affine(*z["transform"]), "EPSG:4326"
 
-    url = CHIRPS_COG.format(year=year, month=month)
+    url = CHIRPS_COG[version].format(year=year, month=month)
     left = ESWATINI_CENTRES["w_lon"] - GRID_STEP / 2 - FETCH_MARGIN
     right = ESWATINI_CENTRES["e_lon"] + GRID_STEP / 2 + FETCH_MARGIN
     top = ESWATINI_CENTRES["n_lat"] + GRID_STEP / 2 + FETCH_MARGIN
@@ -546,7 +558,8 @@ def chirps_exists(year: int, month: int) -> bool:
     return year > 1981 or (year == 1981 and month >= 1)
 
 
-def inhouse_spi(year: int, month: int, grid: Grid, mode: str, log):
+def inhouse_spi(year: int, month: int, grid: Grid, mode: str,
+                version: str, log):
     """In-house SPI-3 percentile for (year, month) on the NDMC grid."""
     stack_years = sorted(set(baseline_years_for(year, mode)) | {year})
     acc_list = []
@@ -558,7 +571,7 @@ def inhouse_spi(year: int, month: int, grid: Grid, mode: str, log):
             continue
         total = None
         for yy, mm in window:
-            raw, tr, crs = read_chirps_window(yy, mm)
+            raw, tr, crs = read_chirps_window(yy, mm, version)
             reg = regrid_to(raw, tr, crs, grid, "bilinear")
             total = reg if total is None else total + reg
         acc_list.append(total)
@@ -686,12 +699,14 @@ def ndmc_self_sanity(param: str, year: int, month: int, log) -> None:
         raise SystemExit("NDMC self-sanity failed — aborting before comparison")
 
 
-def run(months: list[str], params: list[str], baseline_mode: str) -> int:
+def run(months: list[str], params: list[str], baseline_mode: str,
+        chirps_version: str = "v2.0") -> int:
     def log(msg=""):
         print(msg, flush=True)
 
     log(f"CDP-S spike — Eswatini  |  baseline={baseline_mode} "
-        f"({BASELINE_LENGTH} yr)  |  run {date.today().isoformat()}")
+        f"({BASELINE_LENGTH} yr)  |  CHIRPS={chirps_version}  |  "
+        f"run {date.today().isoformat()}")
     log(f"params={params}  months={months}")
     log("")
 
@@ -720,7 +735,9 @@ def run(months: list[str], params: list[str], baseline_mode: str) -> int:
             ndmc_self_sanity(param, year, month, log)
             ndmc_arr, grid = read_ndmc(param, year, month)
             if param == "spi":
-                inh = inhouse_spi(year, month, grid, baseline_mode, log)
+                inh = inhouse_spi(
+                    year, month, grid, baseline_mode, chirps_version, log
+                )
             else:
                 inh = inhouse_esi(
                     year, month, nc_path, grid, baseline_mode, log
@@ -749,10 +766,12 @@ def run(months: list[str], params: list[str], baseline_mode: str) -> int:
     log("")
     _reading(results, params, log)
 
-    out = SCRATCH / f"results_{baseline_mode}.json"
+    vtag = "" if chirps_version == "v2.0" else "_" + chirps_version.replace(".", "")
+    out = SCRATCH / f"results_{baseline_mode}{vtag}.json"
     out.write_text(json.dumps(
         {"baseline_mode": baseline_mode,
          "baseline_length": BASELINE_LENGTH,
+         "chirps_version": chirps_version,
          "run_date": date.today().isoformat(),
          "params": params, "months": months, "results": results},
         indent=2))
@@ -802,6 +821,10 @@ def main(argv=None) -> int:
              "at each target year (default: fixed)",
     )
     ap.add_argument(
+        "--chirps", default="v2.0", choices=["v2.0", "v3.0"],
+        help="CHIRPS version for SPI (A/B the dry-season bias; default v2.0)",
+    )
+    ap.add_argument(
         "--selftest", action="store_true",
         help="run the offline math self-checks and exit (no network)",
     )
@@ -813,7 +836,7 @@ def main(argv=None) -> int:
     bad = set(params) - {"esi", "spi"}
     if bad:
         ap.error(f"unknown params: {sorted(bad)} (only esi, spi)")
-    return run(months, params, args.baseline)
+    return run(months, params, args.baseline, args.chirps)
 
 
 if __name__ == "__main__":

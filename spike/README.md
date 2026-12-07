@@ -16,8 +16,9 @@ D-class cut-offs (`get_category`), reimplemented verbatim in `dclass()`.
 
 1. **Fetch** (Eswatini bbox, 3 target months + 40-yr baseline 1981–2020):
    - ERA5-Land `e`/`pev` via one batched Copernicus CDS request (`cdsapi`).
-   - CHIRPS-2.0 monthly precip via `/vsicurl` windowed COG reads (no full
-     download; the window is cached to `scratch/chirps/`).
+   - CHIRPS monthly precip via `/vsicurl` windowed COG reads (no full
+     download; the window is cached to `scratch/chirps/<version>/`).
+     `--chirps v2.0|v3.0` A/Bs the version — **v3.0 is the match** (see REPORT).
    - NDMC published percentiles read **directly** from
      `Regional_Percentiles/Southern_Africa` (never GeoNode / a cached copy).
 2. **Regrid** every in-house input onto NDMC's own Eswatini 0.05° grid
@@ -50,13 +51,30 @@ CHIRPS and NDMC need no auth.
 # the real comparison (default = the three CDP-S target months)
 .venv/bin/python spike_compare.py --months 2016-02,2022-01,2022-07 --params esi,spi
 
-# SPI only (no CDS / no credentials needed)
-.venv/bin/python spike_compare.py --params spi
+# SPI only (no CDS / no credentials needed); A/B the CHIRPS version
+.venv/bin/python spike_compare.py --params spi --chirps v3.0 --baseline rolling
 ```
 
+Flags: `--baseline fixed|rolling` (rolling = 40-yr window ending at each target
+year, the production default) and `--chirps v2.0|v3.0`.
+
 The first full run fetches ~360 CHIRPS windows (cached afterwards) and one CDS
-request, so it takes a while; re-runs are fast. Results are also written to
-`scratch/results.json`.
+request, so it takes a while; re-runs are fast. Results are written to
+`scratch/results_<baseline>[_v30].json`.
+
+## Visual outputs
+
+- **[`SUMMARY.md`](SUMMARY.md)** — a 2-minute, non-technical version of the
+  report (mermaid diagrams, traffic-light tables, the sample map).
+- **[`REPORT.md`](REPORT.md)** — the full write-up with every number.
+- **`plot_sample.py`** → `sample_eswatini_2016-02.png` — a side-by-side drought
+  map (in-house vs NDMC) for the Feb-2016 drought, SPI and ESI. It is **offline**
+  (reads only what `scratch/` already cached) and needs `matplotlib`:
+
+  ```bash
+  .venv/bin/python plot_sample.py            # defaults: 2016-02, rolling, v3.0
+  .venv/bin/python plot_sample.py --month 2022-07 --out sample_dry.png
+  ```
 
 ## Reading the number (CDP-S OQ-2)
 

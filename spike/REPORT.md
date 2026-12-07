@@ -3,27 +3,28 @@
 **Run:** 2026-12-07 · **Author:** Iwan Firmawan (with Claude) · **Status:** evidence for the EPIC-2 go/no-go
 **Design:** [`../docs/global-dih/1-cdi-data-pipeline/CDP-S_sources-math-spike.md`](../docs/global-dih/1-cdi-data-pipeline/CDP-S_sources-math-spike.md)
 
+> 👀 **Short on time?** A 2-minute visual version is in **[SUMMARY.md](SUMMARY.md)** (diagrams + traffic-light tables). This page has the full numbers and reasoning.
+
 > **NDMC support has ended.** This does not block anything — EPIC-2 D-1's
 > independence principle always treated NDMC's reply as a *sharpener, not a
-> blocker*. The remaining method questions are now settled by our own
-> experiments (below) and documented defaults, not by NDMC confirmation.
+> blocker*. Every open method question below was settled by our own
+> experiments, not by NDMC confirmation.
 
 ## The question, and the answer in one line
 
 *Are we using the correct sources, and applying the correct transformations?*
-**Yes for ESI — the component we were least sure about** — and a rolling baseline
-tightens it further. In-house ESI reproduces NDMC's published ESI for Eswatini at
-**median r = 0.87** with biases that fall to ≈0 under a rolling baseline. By the
-CDP-S reading rule (OQ-2), that is the signal to **start the production build
-(CDP-0 → CDP-6)**. One SPI item remains — a dry-season bias that is **not** a
-baseline-window effect — and it is a self-contained CHIRPS question, not a
-sources-or-math problem.
+**Yes — both components pass.** In-house ESI reproduces NDMC's published ESI at
+**median r = 0.87** (biases ≈0 under a rolling baseline), and in-house SPI, once
+built on **CHIRPS v3.0**, matches NDMC at **median r = 0.96**. The one earlier
+watch-item — an SPI dry-season bias of +15 pp — turned out to be a **CHIRPS
+version mismatch** (NDMC uses v3.0, we had v2.0), now resolved. By the CDP-S
+reading rule (OQ-2): **start the production build (CDP-0 → CDP-6)**, on a rolling
+baseline and CHIRPS v3.0.
 
 ## What was compared
 
 In-house percentiles were computed from raw sources and compared, cell by cell, to
-NDMC's own published percentiles for three deliberately different months, under
-**two baseline windows**:
+NDMC's own published percentiles for three deliberately different months:
 
 | Month | Condition | Why it was chosen |
 |---|---|---|
@@ -32,116 +33,117 @@ NDMC's own published percentiles for three deliberately different months, under
 | 2022-07 | Normal dry-season | the other side of the seasonal cycle |
 
 - **ESI** — ERA5-Land `e`/`pev` → ET/PET ratio (sign-flipped), standardised per
-  calendar month, `p = Φ(clip(z, ±3))`.
-- **SPI-3** — CHIRPS-2.0 3-month totals → gamma fit → z → `p = Φ(z)`.
-- **Baselines** — `fixed` = one 1981–2020 window for every target; `rolling` = a
-  40-year window ending at each target year (so 2022 is ranked against 1983–2022,
-  not a window that stops in 2020).
+  calendar month, `p = Φ(clip(z, ±3))`. Run under two baselines: `fixed`
+  (1981–2020) and `rolling` (40-yr ending at each target year).
+- **SPI-3** — CHIRPS 3-month totals → gamma fit → z → `p = Φ(z)`. Run as an A/B:
+  **CHIRPS-2.0 vs CHIRPS-3.0** on the **rolling** baseline (both start 1981, so each
+  version sees the identical window — the A/B isolates the version).
 - **Reference** — NDMC's `era5_esi_1mn` / `chirps_spi_3mn` files read straight from
   `Regional_Percentiles/Southern_Africa`, converted 0–100 → 0–1.
 - Metrics use only the ~1,900 cells valid on **both** sides. NDMC-vs-itself scores
   r = 1.000 first every month, so the harness is trustworthy.
 
-## The numbers
+## ESI — the component we were least sure about
 
-**Fixed baseline (1981–2020):**
+| ESI (fixed → rolling) | r | bias | within-1-class |
+|---|---|---|---|
+| 2016-02 (drought) | 0.864 → 0.867 | −0.9 → **−0.3 pp** | 98 % → 99 % |
+| 2022-01 (wet) | 0.760 → **0.791** | +6.8 → **+5.9 pp** | 100 % |
+| 2022-07 (dry) | 0.939 → 0.936 | +1.4 → **+0.3 pp** | 100 % |
+| **median r** | **0.864 → 0.867** | | |
 
-| Month | ESI r | ESI bias | SPI r | SPI bias | within-1-class (ESI/SPI) |
-|---|---|---|---|---|---|
-| 2016-02 (drought) | 0.864 | −0.9 pp | 0.914 | −3.6 pp | 98 % / 91 % |
-| 2022-01 (wet) | 0.760 | +6.8 pp | 0.601 | +3.9 pp | 100 % / 100 % |
-| 2022-07 (dry) | 0.939 | +1.4 pp | 0.457 | +14.3 pp | 100 % / 100 % |
-| **median** | **0.864** | | 0.601 | | |
+ESI was the headline risk: NDMC's formula is unpublished and ERA5-Land `pev` is a
+known trap. Picking `e`/`pev` and the sign-flipped ET/PET ratio reproduces NDMC's
+ESI at r = 0.79–0.94. A **rolling baseline** pulls every bias toward zero (2022-07
++1.4 → +0.3 pp) and lifts the weakest month (2022-01 r 0.76 → 0.79), confirming that
+part of the 2022 offset was the baseline window and that the production rolling-window
+design (EPIC-2 D-3) is the right default. **The sources and ESI math are right.**
 
-**Rolling baseline (40-yr ending at target):**
+## SPI — the CHIRPS v2.0 vs v3.0 A/B (the decisive result)
 
-| Month | ESI r | ESI bias | SPI r | SPI bias | within-1-class (ESI/SPI) |
-|---|---|---|---|---|---|
-| 2016-02 (drought) | 0.867 | **−0.3 pp** | 0.911 | −2.8 pp | 99 % / 93 % |
-| 2022-01 (wet) | **0.791** | **+5.9 pp** | 0.577 | +3.0 pp | 100 % / 100 % |
-| 2022-07 (dry) | 0.936 | **+0.3 pp** | 0.472 | +14.7 pp | 100 % / 100 % |
-| **median** | **0.867** | | 0.577 | | |
+| SPI (rolling baseline) | r | bias | same-class | within-1-class |
+|---|---|---|---|---|
+| 2016-02 (drought) | 0.911 → **0.998** | −2.8 → +0.8 pp | 50 % → **89 %** | 93 % → 100 % |
+| 2022-01 (wet) | 0.577 → **0.959** | +3.1 → −4.5 pp | 99.9 % → 99.8 % | 100 % |
+| 2022-07 (dry) | 0.472 → **0.941** | **+14.7 → −4.4 pp** | 100 % | 100 % |
+| **median r** | **0.577 → 0.959** | | | |
 
-*bias = (in-house − NDMC) in percentile points; positive = we rank the cell wetter/less-stressed than NDMC. (2016-02 and the Jan window drop the pre-1981 year, so they use 35–36 yr.)*
+*(arrows are CHIRPS v2.0 → v3.0, same rolling baseline.)*
 
-**What the baseline experiment showed (the decisive bit):**
+Switching CHIRPS from v2.0 to v3.0 transforms the SPI agreement:
 
-- **ESI tightens under rolling.** Every ESI bias moves toward zero (2022-07
-  +1.4 → +0.3 pp; 2022-01 +6.8 → +5.9; 2016-02 −0.9 → −0.3), and the weakest
-  month's correlation improves (2022-01 r 0.76 → 0.79). So part of ESI's 2022
-  offset **was** the baseline window — exactly the OQ-3 signature — and ranking
-  against a current 40-year history removes most of it.
-- **The SPI dry-season bias does not move.** 2022-07 SPI bias is +14.3 pp fixed
-  vs **+14.7 pp rolling** — essentially unchanged. Changing the window does **not**
-  fix it, so this bias is **not** a baseline-window artifact.
+- **Median SPI r jumps 0.58 → 0.96.** Every month lands at r = 0.94–1.00.
+- **The drought month (2016-02) D-class agreement jumps 50 % → 89 %** — the map that
+  matters most now matches NDMC almost cell-for-cell.
+- **The +15 pp July bias collapses** to −4 pp, and the near-perfect correlation shows
+  the earlier disagreement was a systematic version offset, not noise.
+
+Two prior experiments had already narrowed this down: switching the baseline from fixed
+to rolling did **not** move the July bias (+14.3 → +14.7 pp on v2.0, so it was not a
+baseline-window effect), and the SPI control uses no ERA5-Land `pev` (so it was not the
+`pev` break, OQ-6). The A/B closes it: **NDMC's
+`chirps_spi_3mn` is built on CHIRPS v3.0.** With v3.0 the baseline window barely
+matters (v3 median r = 0.96 fixed and rolling).
 
 ## What it means
 
-**ESI is the headline, and it passes — more cleanly under a rolling baseline.** This
-is the component the whole spike was built around (NDMC's ESI formula is unpublished,
-ERA5-Land `pev` is a known trap). Picking `e`/`pev` and the sign-flipped ET/PET ratio
-reproduces NDMC's ESI at r = 0.79–0.94, and with a rolling baseline the biases sit at
-roughly ±0.3 pp in the two normal months. The sources and the ESI math are right, and
-the rolling window (the production design, EPIC-2 D-3) is confirmed as the better
-choice.
-
-**SPI agrees where it counts; its one real gap is dry-season, and it is a CHIRPS
-question.** SPI was the control. In the drought month it is strong (r = 0.91); in the
-two normal months D-class agreement is ~100 % (the low Pearson r there is a statistical
-artifact — near-median cells have almost no spatial variance to correlate, so r is
-noise even while the maps match). The genuine watch-item is the **dry-season SPI bias
-(2022-07, ~+14 pp)**. The rolling-baseline test rules out the baseline window as its
-cause, which leaves **CHIRPS version/calibration** (we are on CHIRPS-2.0; NDMC's
-`chirps_spi_3mn` may be built on CHIRPS3) or a dry-season gamma-fit difference. It is
-investigable without NDMC, and it **never flips a drought class** (same-class ~100 %),
-so it does not affect the product.
+- **Both CDI inputs tested here now reproduce NDMC.** ESI at median r ≈ 0.87, SPI at
+  median r ≈ 0.96 (CHIRPS v3.0). The one open watch-item is resolved, and it was a
+  data-version choice, not a sources-or-math error.
+- This answers two standing open questions with evidence: **use CHIRPS v3.0**
+  (EPIC-2 OQ-6 / CDP-1 OQ-2), and **use a rolling 40-yr baseline** (EPIC-2 D-3 / OQ-3).
 
 ## Caveats that shape how to read this
 
-- **Baseline window (OQ-3) — now tested, not assumed.** The rolling run is the
-  experiment OQ-3 described: it tightens ESI (so part of ESI's 2022 bias was the
-  window) but leaves the SPI July bias intact (so that one is not). The old "uniform
-  bias = window" heuristic holds for ESI, not for the SPI dry season.
-- **ERA5-Land `pev` break (OQ-6) — ruled out as the driver.** The Nov-2021 change
-  falls in the 2022 ESI months, yet ESI passes there and the SPI control (no `pev`)
-  shares the 2022 sign — so the 2022 offset is baseline/calibration, not the `pev`
-  break. (Resolved in the design doc, 2026-12-07.)
-- **D-class same-class % is harsh in drought months.** The drought bins (0.30 / 0.20
-  / 0.10 / 0.05 / 0.02) are narrow, so a 2-pt percentile difference can flip a class.
-  "Within one class" (91–100 %) is the fairer cut and is strong throughout.
-- **Baseline edge.** For 2016-02 and the Jan window the pre-1981 year is unavailable
-  (CHIRPS starts 1981), so those use 35–36 periods. Immaterial to the reading.
+- **CHIRPS version (EPIC-2 OQ-6 / CDP-1 OQ-2) — now settled by the A/B.** v3.0 is the
+  match; staying on v2.0 would have carried a ~15 pp dry-season percentile error.
+  Switching to v3.0 also means the hub's CHIRPS normals must move to v3.0 together.
+- **Baseline window (OQ-3) — tested, not assumed.** Rolling tightens ESI and (on v3.0)
+  leaves SPI essentially unchanged; it is the right default and is second-order once
+  CHIRPS v3.0 is in place.
+- **ERA5-Land `pev` break (OQ-6) — ruled out** as the driver of the 2022 bias
+  (resolved in the design doc, 2026-12-07).
+- **D-class same-class % is harsh in drought months.** Narrow bins (0.30/0.20/0.10/
+  0.05/0.02) flip a class on a 2-pt difference; on v3.0 the drought month still reaches
+  89 % same-class and 100 % within-one.
+- **Baseline edge / coverage.** CHIRPS starts 1981, so the 2016-02 and January windows
+  use 35–36 periods; v2.0 and v3.0 differ slightly in valid-cell count (1896 vs 1921).
+  Immaterial to the reading.
 
 ## Recommendation
 
-**Start the build (CDP-0 → CDP-6), with a rolling baseline as the default.** The
-riskiest input (ESI) is validated and tightens under the rolling window the production
-design already specifies. Carry two things into the build:
+**Start the build (CDP-0 → CDP-6), on CHIRPS v3.0 and a rolling 40-yr baseline.** Both
+inputs are validated against the only independent reference we have. Carry into the
+build:
 
-1. **Chase the SPI dry-season bias as a CHIRPS question — self-contained, no NDMC.**
-   The rolling test rules out the baseline window, so A/B **CHIRPS-2.0 vs CHIRPS-3.0**
-   (v3.0 is already on the CHIRPS server) and re-check the July bias; also sanity-check
-   the dry-season gamma fit (zero-rain `q`-term, excluding the target year from the
-   fit). It is low priority for the map itself, since it never changes a D-class.
-2. **Keep ESI isolated** behind `derive_esi`, so any later formula refinement drops in
+1. **Adopt CHIRPS v3.0 for SPI** (answers EPIC-2 OQ-6 / CDP-1 OQ-2). Move the hub's
+   CHIRPS normals to v3.0 in the same change so they stay consistent.
+2. **Use the rolling 40-yr baseline** (EPIC-2 D-3) — it tightens ESI and matches NDMC's
+   rolling-history approach.
+3. **Keep ESI isolated** behind `derive_esi`, so any later formula refinement drops in
    without touching the rest.
 
-With NDMC support gone, ongoing validation shifts to what we control: the rolling-vs-
-fixed internal check (done), a CHIRPS-version A/B, the Gaussian-vs-empirical comparison
-(EPIC-2 D-6), and — for a fully independent reference — station rain gauges for SPI.
+With NDMC support gone, ongoing validation stays on what we control: this spike's
+A/Bs (done), the Gaussian-vs-empirical comparison (EPIC-2 D-6), and — for a fully
+independent reference — station rain gauges for SPI.
 
-This is a "yes" with a known, bounded follow-up — and the follow-up is a CHIRPS
-calibration question, not a sources-or-math question, which is exactly what the spike
-set out to separate.
+This is now a clean "yes": the sources and the math reproduce NDMC for both ESI and
+SPI, and the single calibration question (CHIRPS version) is answered.
 
 ## Reproducing
 
 ```bash
 cd spike && .venv/bin/python spike_compare.py --selftest        # offline math checks
-.venv/bin/python spike_compare.py --params esi,spi --baseline fixed
-.venv/bin/python spike_compare.py --params esi,spi --baseline rolling
+.venv/bin/python spike_compare.py --params esi,spi --baseline rolling          # ESI + SPI (v2.0)
+.venv/bin/python spike_compare.py --params spi --chirps v3.0 --baseline fixed  # SPI A/B on v3.0
+.venv/bin/python plot_sample.py                                 # side-by-side drought map (offline)
 ```
 
-Raw subsets (CHIRPS windows, one CDS NetCDF per year-set, 6 NDMC tifs) are cached
-under `scratch/`, so re-runs are fast and deterministic. Full metrics:
-`scratch/results_fixed.json` and `scratch/results_rolling.json`.
+Raw subsets (CHIRPS windows per version, one CDS NetCDF, 6 NDMC tifs) are cached under
+`scratch/`, so re-runs are fast and deterministic. Full metrics:
+`scratch/results_<baseline>[_v30].json`.
+
+**Sample map:** [`sample_eswatini_2016-02.png`](sample_eswatini_2016-02.png) — the Feb-2016
+drought, in-house vs NDMC, for SPI and ESI (rendered by `plot_sample.py`, which needs
+`matplotlib`; everything else it reads is already cached). A plain-language, visual
+version of this whole report is in [`SUMMARY.md`](SUMMARY.md).

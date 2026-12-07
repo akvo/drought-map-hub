@@ -8,3 +8,4 @@ xarray>=2024.1
 netCDF4>=1.6
 cdsapi>=0.7.4
 requests>=2.31
+matplotlib>=3.8     # plot_sample.py only (the side-by-side drought map)
