@@ -42,7 +42,7 @@ Also, when `v1_weather` is ported, fix its stale comment `v1_weather/services.py
 - the cross-module dependency check,
 - the `CoreOnlyTestCase` harness.
 
-**Not in scope:** guarding the call sites in the porting-contract table (each app's port does that, using this helper), the per-surface UX of a disabled module (weather-off = DIH-10 Phase C / frontend flags = DIH-3), and the module list/matrix (MC-1 §6).
+**Not in scope:** guarding the call sites in the porting-contract table (each app's port does that, using this helper), the per-surface UX of a disabled module (weather-off = DIH-10 Phase C / frontend flags = DIH-3), and the module list/matrix (EPIC-1 section 6).
 
 ## 3. Approach + files
 
@@ -56,7 +56,7 @@ Also, when `v1_weather` is ported, fix its stale comment `v1_weather/services.py
 - Register the app's flag, gate its urls via the include pattern, and guard its core call sites (porting-contract table) behind `if module_enabled(...)` with a **local import** (D-3) — no registry.
 - Add the app's `job.sh` fetchers behind the flag; fix the `v1_weather` stale comment on that port.
 
-## 4. Decisions (MC-1 Decision Log)
+## 4. Decisions (EPIC-1 Decision Log)
 
 - **D-2**: a disabled module stays in `INSTALLED_APPS`, just not wired (every optional app has an FK to `Administration`; uninstalling breaks migrations).
 - **D-3**: core call sites guard with a local import, they do not plug into a registry (one implementation per slot — a registry would be abstraction for its own sake).
@@ -98,5 +98,5 @@ Also, when `v1_weather` is ported, fix its stale comment `v1_weather/services.py
 
 ## 7. References
 
-- [MC-1](README.md) §1 (coupling), §5 D-2/D-3, §6 (matrix), §9 (CoreOnly + leak check).
+- [EPIC-1](README.md) section 1 (coupling), section 5 D-2/D-3, section 6 (matrix), section 9 (CoreOnly + leak check).
 - Generic repo today: `app/backend/drought_map_hub/urls.py` (static core includes), `app/backend/utils/` (helper home), `app/backend/job.sh` (`check_overdue_reviews` only).

@@ -6,3 +6,4 @@ traefik/.env
 cdi_project_settings.json.backup.*
 test_install.exp
 .claude
+.playwright-mcp/

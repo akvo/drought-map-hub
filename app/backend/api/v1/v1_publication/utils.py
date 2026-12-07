@@ -1,4 +1,11 @@
+from django.conf import settings
+
 from .constants import DroughtCategory
+
+
+def geonode_auth():
+    """Basic-auth pair for outbound GeoNode requests (optional modules)."""
+    return (settings.GEONODE_ADMIN_USERNAME, settings.GEONODE_ADMIN_PASSWORD)
 
 
 def get_category(value: float):

@@ -5,7 +5,7 @@
 **Task ID**: DIH-5
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-30
-**Status**: Draft
+**Status**: Done (DIH-10 Phase B). `map.fitBounds()` on the loaded topojson is the authoritative framing; `map_center` comes from config; the Eswatini-tuned `zoom={6}`/`minZoom={5}` literals in `CDIMap.js` are now world-generic named defaults (`DEFAULT_ZOOM=5`, `DEFAULT_MIN_ZOOM=2`), overridable per deployment via props. `DEFAULT_CENTER=[0,0]` is kept only as a generic pre-load fallback (null-island, not country-specific) before `map_center`/`fitBounds` apply.
 **Effort**: ~2h (incl. agentic coding).
 **Depends on**: [DIH-4](DIH-4_country-pack.md)
 
@@ -28,7 +28,7 @@ Map framing only. The boundary itself comes from DIH-4; nothing here is per-clie
 
 ## 4. Decisions
 
-- MC-1 prior-art row: replace fixed zoom with `fitBounds`; framing is derived, not configured.
+- EPIC-1 prior-art row: replace fixed zoom with `fitBounds`; framing is derived, not configured.
 
 ## Implementation steps
 
@@ -53,4 +53,4 @@ Map framing only. The boundary itself comes from DIH-4; nothing here is per-clie
 
 ## 7. References
 
-- [MC-1](README.md) §4.3 + prior-art table.
+- [EPIC-1](README.md) section 4.3 + prior-art table.

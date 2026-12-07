@@ -2,7 +2,7 @@
 
 ## Feature: Pipeline integration — `percentile_source` switch, scheduling, new-country onboarding, dead-code removal
 
-**Task ID**: CDP-6 (sub-task of [MC-2](cdi-inhouse-percentiles.md))
+**Task ID**: CDP-6 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
 **Status**: Draft. **Starts only after CDP-5 passes.**
@@ -57,9 +57,9 @@ Goal:
   - **Both write the same `STEP_0100_*_pct_rank_{region}.nc`**, then 0301 → 0303 run unchanged.
 - [ ] `cleanup_output_data` no longer deletes `input_data/raw/`, `working_data/regrid|index|baseline/` in `inhouse` mode. Only `output_data/` is rebuilt.
 - [ ] A yearly job (January) runs `--rebuild-baseline --end-year <last full year>`. It is logged, and needs one manual approval before the new vintage becomes active.
-- [ ] **Product profile** (MC-2 D-7):
+- [ ] **Product profile** (EPIC-2 D-7):
   - If the config's weights leave only SPI > 0, the export writes `product: "spi_only"` into the GeoTIFF metadata.
-  - The hub (MC-1) can then label the map as a rainfall index, not a CDI.
+  - The hub (EPIC-1) can then label the map as a rainfall index, not a CDI.
 - [ ] **Antimeridian export**: STEP_0303 writes valid GeoTIFFs for 0–360° grids (CDP-2), in whatever form GeoNode accepts (CDP-2 OQ-1).
 - [ ] `env.example` lists `EARTHDATA_USERNAME`, `EARTHDATA_PASSWORD`, `ECMWF_API_KEY` and `ECMWF_API_URL`.
 - [ ] Dead code deleted: STEP_0104, STEP_0204, `libs/hdf_functions.py`, both `h4toh5convert` binaries, the legacy download functions in `utils.sh`, `FinalMapOutput-*.py`, and `rank_parameter` (superseded by CDP-4). `CLAUDE.md` and `docs/` are updated to match.
@@ -106,7 +106,7 @@ python cdi/src/cdi-scripts/snap_bounds.py country.geojson   # onboarding (CDP-2)
 
 Onboarding runbook (`docs/onboarding-a-country.md`):
 1. Snap the bounds from the boundary GeoJSON.
-2. Set `region_name`, `bounds` and `weights`; set the weights to SPI-only for atoll states (MC-2 D-7).
+2. Set `region_name`, `bounds` and `weights`; set the weights to SPI-only for atoll states (EPIC-2 D-7).
 3. Set the credentials in `.env`.
 4. `fetch_raw --param all --from <start> --to latest`.
 5. `rebuild-baseline`.
@@ -185,16 +185,16 @@ Onboarding runbook (`docs/onboarding-a-country.md`):
 
 ## 10. Open Questions
 
-- [x] **OQ-1**: Where do several countries' pipelines run: one VM with one config per country, or one VM each? Disk is now small (MC-2 OQ-5). **— RESOLVED 2026-10-12: one VM, one config per country.**
+- [x] **OQ-1**: Where do several countries' pipelines run: one VM with one config per country, or one VM each? Disk is now small (EPIC-2 OQ-5). **— RESOLVED 2026-10-12: one VM, one config per country.**
 - [x] **OQ-2**: Who approves a baseline roll-forward: the dev team or the TWG? **— RESOLVED 2026-10-12: the dev team triggers `--rebuild-baseline`; TWG/NDRMA sign off on the new baseline vintage.**
-- [x] **OQ-3**: Does the hub (MC-1) read `product: "spi_only"` from GeoNode metadata or from its own country config? Coordinate with MC-1 task 4. **— RESOLVED 2026-10-12: the hub reads it from its own team-owned country config (B-4), not GeoNode metadata; wire during the iterative MC-1 porting.**
+- [x] **OQ-3**: Does the hub (EPIC-1) read `product: "spi_only"` from GeoNode metadata or from its own country config? Coordinate with EPIC-1 task 4. **— RESOLVED 2026-10-12: the hub reads it from its own team-owned country config (B-4), not GeoNode metadata; wire during the iterative EPIC-1 porting.**
 
 ---
 
 ## 11. References
 
-- Parent design: [MC-2](cdi-inhouse-percentiles.md) §4.1, §7, §11; D-7
-- Hub side: [MC-1](../2-v2-porting/README.md)
+- Parent design: [EPIC-2](cdi-inhouse-percentiles.md) section 4.1, section 7, section 11; D-7
+- Hub side: [EPIC-1](../2-v2-porting/README.md)
 - Code (eswatini source, pre-port): `src/background-job/job.sh` (line 34), `utils.sh` (lines 308, 374), `STEP_0000_execute_all_steps.py` (lines 34-37), `upload_to_geonode_job.py`
 
 ---

@@ -2,7 +2,7 @@
 
 ## Feature: Eswatini validation — in-house vs NDMC comparison report, then NDMC method review
 
-**Task ID**: CDP-5 (sub-task of [MC-2](cdi-inhouse-percentiles.md))
+**Task ID**: CDP-5 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
 **Status**: Draft
@@ -38,7 +38,7 @@ Goal:
 ### User Acceptance Criteria
 - [ ] One command produces a report (Markdown + PNG maps) comparing in-house and NDMC for Eswatini, 2012-01 → latest month.
 - [ ] The report states a clear **PASS / FAIL** against the agreed threshold (OQ-1).
-- [ ] The report is attached to the NDMC email (§4.3) along with our method summary.
+- [ ] The report is attached to the NDMC email (section 4.3) along with our method summary.
 
 ### Technical Acceptance Criteria
 - [ ] Per param (ESI, EVI2, SPI, SM) and for the CDI, per month, computed on cells valid on both sides:
@@ -118,7 +118,7 @@ python cdi/src/cdi-scripts/compare_ndmc.py --region Eswatini --from 2012-01 --to
 1. Attach `report.md` (exported as PDF) and `metrics.csv` to a reply on the methodology thread.
 2. State our method in one paragraph per index, and point to the remaining method questions.
 3. Supporting evidence: the internal method-references note (kept internally, not in this repo).
-4. Record NDMC's feedback as decisions in MC-2 and the CDP docs. Re-run the report if the method changes.
+4. Record NDMC's feedback as decisions in EPIC-2 and the CDP docs. Re-run the report if the method changes.
 
 ---
 
@@ -144,7 +144,7 @@ python cdi/src/cdi-scripts/compare_ndmc.py --region Eswatini --from 2012-01 --to
 1. `fetch_ndmc_reference.py` pins a checksummed NDMC snapshot (`manifest.json`: URL + SHA256 + Last-Modified). → verify: a re-run reuses the pinned files (checksums match), so third parties reproduce the same reference.
 2. `compare_ndmc.py` computes per-cell `r`/bias/rmse + Inkhundla same-class agreement; writes `report.md`, `summary.json`, `metrics.csv`, `inkhundla_agreement.csv`, and diff maps for the 6 worst months. → verify: non-zero exit on FAIL; `summary.json` carries per-level pass booleans.
 3. `compare.sh` runs the whole thing self-contained (Docker + creds) for a reviewer. → verify: end-to-end from a clean checkout.
-4. NDMC review step (process): attach `report.md` (PDF) + `metrics.csv` to the methodology thread; record feedback as decisions in MC-2/CDP. → verify: n/a (process) — re-run the report if the method changes.
+4. NDMC review step (process): attach `report.md` (PDF) + `metrics.csv` to the methodology thread; record feedback as decisions in EPIC-2/CDP. → verify: n/a (process) — re-run the report if the method changes.
 
 ---
 
@@ -190,15 +190,15 @@ These are the same cut-offs as the hub's `get_category()` (`backend/api/v1/v1_pu
 
 ## 10. Open Questions
 
-- [x] **OQ-1**: Confirm the pass thresholds in §4.2 with the TWG and NDRMA. These are the people who would notice a class change. **— RESOLVED 2026-10-12 (working default): ≥80% of admin units in the same D-class and none more than one class apart; TWG/NDRMA still confirm before the formal sign-off.**
-- [x] **OQ-2**: Who sends the review email: Iwan, Maurits or Jacob? This is MC-2 OQ-1. **— RESOLVED 2026-10-12: Iwan sends it directly.**
+- [x] **OQ-1**: Confirm the pass thresholds in section 4.2 with the TWG and NDRMA. These are the people who would notice a class change. **— RESOLVED 2026-10-12 (working default): ≥80% of admin units in the same D-class and none more than one class apart; TWG/NDRMA still confirm before the formal sign-off.**
+- [x] **OQ-2**: Who sends the review email: Iwan, Maurits or Jacob? This is EPIC-2 OQ-1. **— RESOLVED 2026-10-12: Iwan sends it directly.**
 - [x] **OQ-3**: If it fails, what is the fallback? Proposed order: change the percentile method → ESI to weight 0 → EVI2 sensor offset on. Re-run after each. **— RESOLVED 2026-10-12: adopt the proposed fallback order.**
 
 ---
 
 ## 11. References
 
-- Parent design: [MC-2](cdi-inhouse-percentiles.md) §9, D-1
+- Parent design: [EPIC-2](cdi-inhouse-percentiles.md) section 9, D-1
 - NDMC email reference pack: kept internally (not in this repo).
 - NDMC data: https://droughtcenter.unl.edu/Outgoing/Regional_Percentiles/Southern_Africa/
 - Hub extraction: `backend/api/v1/v1_jobs/job.py` (`generate_initial_cdi_values`); boundaries: `backend/source/eswatini.topojson`

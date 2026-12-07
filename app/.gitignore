@@ -12,3 +12,6 @@ db.dbml
 rundeck.env.*
 realm.properties.backup.*
 country-test.topojson
+
+# pgAdmin dev passfile (contains the local DB password)
+pgadmin4/pgpass

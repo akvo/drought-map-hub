@@ -6,6 +6,9 @@ from rest_framework import serializers
 from utils.custom_serializer_fields import CustomChoiceField
 from drought_map_hub.settings import EMAIL_FROM, WEBDOMAIN
 
+# Frontend path the magic link lands on; it reads `?token=` and verifies it.
+CS_SIGN_IN_PATH = "/citizen-weather"
+
 
 class EmailTypes:
     verification_email = "verification_email"
@@ -15,6 +18,9 @@ class EmailTypes:
     review_request = "review_request"
     new_user_password_setup = "new_user_password_setup"
     send_feedback = "send_feedback"
+    cs_magic_link = "cs_magic_link"
+    cs_reminder = "cs_reminder"
+    brief_forward = "brief_forward"
 
     FieldStr = {
         verification_email: "verification_email",
@@ -24,6 +30,9 @@ class EmailTypes:
         review_request: "review_request",
         new_user_password_setup: "new_user_password_setup",
         send_feedback: "send_feedback",
+        cs_magic_link: "cs_magic_link",
+        cs_reminder: "cs_reminder",
+        brief_forward: "brief_forward",
     }
 
 
@@ -164,6 +173,96 @@ def email_context(context: dict, type: str):
                         context["feedback"],
                     )
                 ),
+            }
+        )
+    if type == EmailTypes.cs_magic_link:
+        context.update(
+            {
+                "subject": "Sign in to Citizen Science Weather",
+                "body": """
+                Hello {0},
+                Welcome to Citizen Science Weather! You have been registered
+                as the weather observer for <b>{1}</b>.
+                <br/><br/>
+                On the 1st of every month you will receive an email asking
+                you to submit your readings. Each email contains a sign-in
+                link — one click and you are in, no password needed.
+                <br/><br/>
+                Use the link below to open the form now. It works for 7 days,
+                and you can request a fresh one anytime with just your email
+                address.
+                """.format(
+                    context["name"],
+                    context["station_name"],
+                ),
+                "cta_text": "Open my weather form",
+                "cta_url": "{0}{1}?token={2}".format(
+                    WEBDOMAIN, CS_SIGN_IN_PATH, context["token"]
+                ),
+            }
+        )
+    if type == EmailTypes.cs_reminder:
+        context.update(
+            {
+                "subject": "Your {0} weather reading for {1} is due".format(
+                    context["station_name"],
+                    context["month_label"],
+                ),
+                "body": """
+                Hello {0},
+                It's the first of the month — time to share what <b>{1}</b>
+                observed in {2}.
+                <br/><br/>
+                You don't have to fill every field; whatever your station
+                recorded is valuable. One click, no password to remember —
+                the link below is valid for 7 days. Thank you!
+                """.format(
+                    context["name"],
+                    context["station_name"],
+                    context["month_label"],
+                ),
+                "cta_text": "Submit my weather reading",
+                "cta_url": "{0}{1}?token={2}".format(
+                    WEBDOMAIN, CS_SIGN_IN_PATH, context["token"]
+                ),
+            }
+        )
+    if type == EmailTypes.brief_forward:
+        area = context.get("inkhundla_name", "")
+        sender = context.get("sender_name", "A TWG member")
+        note = context.get("note", "").strip()
+        contact_person = context.get("contact_person", "").strip()
+        contact_suffix = f" ({contact_person})" if contact_person else ""
+        note_block = (
+            '<div style="margin: 16px 0;">'
+            "<strong>Note from sender:</strong>"
+            '<blockquote style="border-left: 3px solid #7747ff; '
+            'padding-left: 12px; margin: 8px 0; color: #555;">'
+            f"{note}</blockquote>"
+            "</div>"
+            if note
+            else ""
+        )
+        context.update(
+            {
+                "subject": f"Drought Brief: {area}",
+                "body": (
+                    "Dear reader,<br><br>"
+                    "I am forwarding to you the monthly drought information "
+                    f"for <strong>{area}</strong>. In this document you will "
+                    "find a description of the current drought conditions and "
+                    "recommended response activities, as well as an "
+                    "understanding of the historical drought occurrence."
+                    "<br><br>"
+                    "If you have any questions about this drought brief, feel "
+                    "free to reach out to me or the contact person"
+                    f"{contact_suffix}.<br>"
+                    f"{note_block}<br>"
+                    "Greetings,<br>"
+                    f"<strong>{sender}</strong>"
+                ),
+                "cta_text": "View the brief",
+                "cta_url": context.get("brief_url", WEBDOMAIN),
             }
         )
     return context

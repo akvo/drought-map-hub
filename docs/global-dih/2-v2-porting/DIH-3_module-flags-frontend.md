@@ -40,7 +40,7 @@ var datasets=[{"key":"ndvi_anomaly","label":"NDVI anomaly","unit":"%","source":"
 
 ## 4. Decisions
 
-- Follows MC-1 D-2/D-3: flags, not a plugin registry. `admin_label` delivered here is consumed by [DIH-6](DIH-6_admin-label.md).
+- Follows EPIC-1 D-2/D-3: flags, not a plugin registry. `admin_label` delivered here is consumed by [DIH-6](DIH-6_admin-label.md).
 
 ## Implementation steps
 
@@ -69,4 +69,4 @@ var datasets=[{"key":"ndvi_anomaly","label":"NDVI anomaly","unit":"%","source":"
 
 ## 7. References
 
-- [MC-1](README.md) §4.1, §5; [DIH-9](DIH-9_setup-wizard-theme-and-modules.md) (modules source).
+- [EPIC-1](README.md) section 4.1, section 5; [DIH-9](DIH-9_setup-wizard-theme-and-modules.md) (modules source).

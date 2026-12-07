@@ -49,4 +49,4 @@ Once many tenants exist, Akvo support needs a way to list/search tenants, suspen
 
 ## 7. References
 
-- [WS-3 README](README.md) §4 (optional), §7; MIS MT-021/022/023.
+- [WS-3 README](README.md) section 4 (optional), section 7; MIS MT-021/022/023.

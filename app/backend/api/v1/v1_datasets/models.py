@@ -1,6 +1,6 @@
 """Client data model (DIH-7).
 
-One value per admin unit per month (MC-1 B-2), in long format on purpose:
+One value per admin unit per month (EPIC-1 B-2), in long format on purpose:
 ``v1_indicators`` is a fixed-column wide table and can't hold per-client
 columns. Display-only — no link to ``Publication`` (B-6 keeps client data out
 of review/validation).

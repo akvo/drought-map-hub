@@ -16,7 +16,7 @@ import {
   Flex,
   Typography,
 } from "antd";
-import { api, setupApiFormData } from "@/lib/api";
+import { api, saveSetupConfig } from "@/lib/api";
 import { indexedDBStorage, storage } from "@/lib";
 import { calculateGeoJSONCenter, extractGeoJSONProperties } from "@/lib/geo";
 import { useAppContext, useAppDispatch } from "@/context/AppContextProvider";
@@ -106,34 +106,18 @@ const Step1Page = () => {
       if (mapCenter) {
         formData.append("map_center", JSON.stringify(mapCenter));
       }
-      // Use the setupApiFormData function instead of direct fetch
+      // Create-or-update is decided server-side (saveSetupConfig): a stale
+      // stored uuid 404s on PUT and is recovered with a POST there, where the
+      // HTTP status is available (it does not survive the server-action
+      // boundary back to this client component).
       const appStorage = storage.get("APP_CONFIG");
-      if (appStorage?.uuid) {
-        const data = await setupApiFormData(
-          "PUT",
-          `/manage-setup/${appStorage.uuid}`,
-          formData,
-        );
-        // Update data into localStorage
-        storage.set("APP_CONFIG", data);
-        // Update appStorage in context
-        appDispatch({
-          type: "SET_APP_CONFIG",
-          payload: data,
-        });
-        // Proceed to next step or show success message
-        router.push("/setup/step-2");
-        return;
-      }
-      const data = await setupApiFormData("POST", "/setup", formData);
-      // Store data into localStorage
+      const data = await saveSetupConfig(formData, appStorage?.uuid);
+      // Store data into localStorage + context, then continue.
       storage.set("APP_CONFIG", data);
-      // Store appStorage in context
       appDispatch({
         type: "SET_APP_CONFIG",
         payload: data,
       });
-      // Proceed to next step or show success message
       router.push("/setup/step-2");
     } catch (error) {
       console.error("Error:", error);
@@ -345,7 +329,7 @@ const Step1Page = () => {
           <Form.Item
             label="Administrative unit label (singular)"
             name="admin_label_one"
-            help="The word for one administrative area, e.g. Inkhundla, District, Woreda."
+            help="The word for one administrative area, e.g. District, Constituency, Woreda."
             rules={[
               { required: true, message: "Please input the singular label" },
             ]}
@@ -355,7 +339,7 @@ const Step1Page = () => {
           <Form.Item
             label="Administrative unit label (plural)"
             name="admin_label_many"
-            help="The plural form shown in lists and summaries, e.g. Tinkhundla, Districts."
+            help="The plural form shown in lists and summaries, e.g. Districts, Constituencies."
             rules={[
               { required: true, message: "Please input the plural label" },
             ]}

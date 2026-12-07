@@ -2,7 +2,7 @@
 
 ## Feature: Baseline store & percentile engine — per-component 40/14-year windows, Gaussian + empirical
 
-**Task ID**: CDP-4 (sub-task of [MC-2](cdi-inhouse-percentiles.md))
+**Task ID**: CDP-4 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
 **Status**: Draft
@@ -32,7 +32,7 @@ Goal:
 - The output is exactly the STEP_0100 contract that STEP_0301 already reads.
 ```
 
-**Decided (MC-2 D-2, 2026-09-30)**: the baseline length is set per component. SPI, ESI and SM use 40 years. EVI2 uses the 14 years VIIRS provides.
+**Decided (EPIC-2 D-2, 2026-09-30)**: the baseline length is set per component. SPI, ESI and SM use 40 years. EVI2 uses the 14 years VIIRS provides.
 
 ---
 
@@ -108,7 +108,7 @@ python cdi/src/cdi-scripts/STEP_0110_compute_inhouse_percentiles.py --rebuild-ba
 
 ### D-1: Build both methods; Gaussian is the default until NDMC answers
 **Rationale**:
-- NDMC's maps look parametric (MC-2 §1.3, D-6), so Gaussian is the default.
+- NDMC's maps look parametric (EPIC-2 section 1.3, D-6), so Gaussian is the default.
 - That is inferred, not confirmed. Keeping `empirical` beside it costs about 20 lines.
 - CDP-5 can then report which of the two matches NDMC better before NDMC even replies.
 
@@ -181,7 +181,7 @@ python cdi/src/cdi-scripts/STEP_0110_compute_inhouse_percentiles.py --rebuild-ba
 
 ## 11. References
 
-- Parent design: [MC-2](cdi-inhouse-percentiles.md) D-2, D-3, D-6, §1.3
+- Parent design: [EPIC-2](cdi-inhouse-percentiles.md) D-2, D-3, D-6, section 1.3
 - Method references: kept in an internal method-references note (not in this repo).
 - Code: `cdi-scripts/libs/statistics_operations.py:85-118`, `STEP_0302_rank_cdi_pooled.py`, `__tests__/test_cdi_pipeline.py`
 

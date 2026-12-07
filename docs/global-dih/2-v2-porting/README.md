@@ -2,10 +2,10 @@
 
 > Bring the Eswatini hub's v2 app features into the generic multi-country hub as **optional, country-agnostic modules**.
 > Backend APIs first, frontend iteratively (CDP-0 OQ-3).
-> **Multi-tenancy (WS-3):** the target is now a multi-tenant hub; **D-1 is reframed** (standalone still possible via the `default` tenant). This changes DIH-1/2/4/9/10 — see [3-multi-tenancy](../3-multi-tenancy/README.md) §5 and the per-doc notes.
+> **Multi-tenancy (WS-3):** the target is now a multi-tenant hub; **D-1 is reframed** (standalone still possible via the `default` tenant). This changes DIH-1/2/4/9/10 — see [3-multi-tenancy](../3-multi-tenancy/README.md) section 5 and the per-doc notes.
 
-**Design overview**: this document is the WS-2 plan (it replaces the old `multi-country-deployment.md` / "MC-1" — that identity now lives here).
-**Pipeline prerequisite**: [MC-2](../1-cdi-data-pipeline/cdi-inhouse-percentiles.md) — without it no country outside NDMC's `Southern_Africa` extent has a CDI to publish.
+**Design overview**: this document is the WS-2 plan (it replaces the old `multi-country-deployment.md` / "EPIC-1" — that identity now lives here).
+**Pipeline prerequisite**: [EPIC-2](../1-cdi-data-pipeline/cdi-inhouse-percentiles.md) — without it no country outside NDMC's `Southern_Africa` extent has a CDI to publish.
 **Sibling workstream**: [1 — CDI data pipeline](../1-cdi-data-pipeline/README.md).
 **Executed in**: **`akvo/drought-map-hub`** (`app/`). Not in the Eswatini repos; `eswatini-droughtmap-hub` stays its own deployment (D-1 / CDP-0 OQ-4).
 **Status**: Planning. Not blocked by NDMC. DIH-1 is bootstrapped inside CDP-0; the rest are decomposed in their own `DIH-*` docs.
@@ -20,7 +20,7 @@
 - **Change**: make geonode / weather / IKS / risk-level / indicators / client-data **switchable** (`DIH_MODULES`), move country content to a per-deployment pack, make the brand colour per-client, and strip Eswatini hard-coding from the frontend.
 - **Approach**: backend-first and incremental — not a big-bang app move. Eswatini (all modules on, colour `#3E5EB9`) must behave exactly as today.
 
-**Principles (brainstorm 2026-09-30):** B-1 every country covered (CDI pipeline is the first blocker → MC-2); B-2 client data = one shape (admin × month × value); B-3 confidence **requires** weather stations; B-4 country config is team-owned via config, no admin UI; B-5 future-proofing, no second country committed yet; B-6 client data appears in Insights only, never feeds review/validation; B-7 IKS and risk level are switchable too.
+**Principles (brainstorm 2026-09-30):** B-1 every country covered (CDI pipeline is the first blocker → EPIC-2); B-2 client data = one shape (admin × month × value); B-3 confidence **requires** weather stations; B-4 country config is team-owned via config, no admin UI; B-5 future-proofing, no second country committed yet; B-6 client data appears in Insights only, never feeds review/validation; B-7 IKS and risk level are switchable too.
 
 ---
 
@@ -34,7 +34,7 @@ Grouped by natural deliverable. The per-task docs linked under each epic are its
 | **E2** | **Optional GeoNode + durable storage** | [DIH-1](DIH-1_v1-geonode-optional-app.md) (1a `v1_geonode`, 1b `STORAGE_PATH` + compose volume) — bootstrapped in [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md) D-4 | E1 | ~1d |
 | **E3** | **Country adaptation** — a new country served from a pack | [DIH-4](DIH-4_country-pack.md) pack + `country.json` · [DIH-5](DIH-5_map-framing.md) map framing · [DIH-6](DIH-6_admin-label.md) admin label (UI/email/PDF) | E1, MT-1 | ~2d |
 | **E4** | **Client data** — generic per-admin datasets | [DIH-7](DIH-7_client-data.md) `v1_datasets` model + import + read-only API + "Other data" Insights tab | E1 | ~1.5d |
-| **E5** | **Theming + v2 UI port** — the Eswatini v2 look, theme-driven & module-gated | [DIH-8](DIH-8_theming-per-client-brand.md) brand colour · [DIH-10](DIH-10_v2-ui-surface-port.md) design system + shell + pages (subsumes DIH-3/5/6 frontend detail + weather-off reviewer contract) | E1, E3 | ~3–4d |
+| **E5** | **Theming + v2 UI port** — the Eswatini v2 look, theme-driven & module-gated | [DIH-8](DIH-8_theming-per-client-brand.md) brand colour · [DIH-10](DIH-10_v2-ui-surface-port.md) design system + shell + pages (subsumes DIH-3/5/6 frontend detail + weather-off reviewer contract) — ✅ DIH-10 implemented 2026-12-07 | E1, E3 | ~3–4d |
 
 **WS-2 total ≈ 2 weeks**, dominated by **E5** (the UI surface port is real work even with Claude; the rest is wiring over a working Eswatini reference).
 
@@ -110,7 +110,7 @@ None blocks starting DIH-1 / DIH-2. Task-specific open questions live in each `D
 
 ## References
 
-- Pipeline prerequisite: [MC-2](../1-cdi-data-pipeline/cdi-inhouse-percentiles.md)
+- Pipeline prerequisite: [EPIC-2](../1-cdi-data-pipeline/cdi-inhouse-percentiles.md)
 - Hinge task: [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md) (DIH-1 `v1_geonode`)
-- Session handoff: [HANDOFF](../HANDOFF.md) §6 (two workstreams)
+- Session handoff: [HANDOFF](../HANDOFF.md) section 6 (two workstreams)
 - Prior art: generic Drought-map Hub — `github.com/akvo/drought-map-hub` (`app/backend/api/v1/v1_setup/`, `app/backend/utils/geojson_processor.py`)

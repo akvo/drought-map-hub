@@ -1,0 +1,65 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`DIH-10 DS primitives ConfidenceBadge renders a band 1`] = `
+<div>
+  <span
+    class="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-sm font-medium"
+    style="background-color: rgb(236, 253, 243); color: rgb(2, 122, 72);"
+  >
+    <svg
+      fill="none"
+      height="14"
+      viewBox="0 0 16 14"
+      width="16"
+    >
+      <rect
+        fill="#027A48"
+        height="4"
+        rx="0.5"
+        width="4"
+        x="0"
+        y="10"
+      />
+      <rect
+        fill="#027A48"
+        height="9"
+        rx="0.5"
+        width="4"
+        x="6"
+        y="5"
+      />
+      <rect
+        fill="#027A48"
+        height="14"
+        rx="0.5"
+        width="4"
+        x="12"
+        y="0"
+      />
+    </svg>
+    High
+  </span>
+</div>
+`;
+
+exports[`DIH-10 DS primitives ConfidenceBadge renders a dash when the band is absent (weather off) 1`] = `
+<div>
+  <span
+    class="text-[#a4a4a4]"
+  >
+    —
+  </span>
+</div>
+`;
+
+exports[`DIH-10 DS primitives DroughtScore renders a category badge 1`] = `
+<div>
+  <span
+    class="inline-flex items-center justify-center rounded border border-black/5 font-semibold h-[25px] min-w-[48px] px-1.5 text-sm"
+    style="background-color: rgb(255, 170, 0); color: rgb(51, 51, 51);"
+    title="D2 Severe Drought"
+  >
+    D2
+  </span>
+</div>
+`;

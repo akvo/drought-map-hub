@@ -48,4 +48,4 @@
 
 ## 7. References
 
-- [WS-3 README](README.md) §3; MIS MT-009; [DIH-7](../2-v2-porting/DIH-7_client-data.md).
+- [WS-3 README](README.md) section 3; MIS MT-009; [DIH-7](../2-v2-porting/DIH-7_client-data.md).

@@ -2,11 +2,11 @@
 
 ## Feature: Port the Eswatini v2 UI surfaces into the generic hub (incremental)
 
-**Task ID**: DIH-10 (sub-task of [MC-1](README.md); frontend / UI-UX transition)
+**Task ID**: DIH-10 (sub-task of [EPIC-1](README.md); frontend / UI-UX transition)
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-29
-**Status**: Draft
-**Effort**: ~38h total (epic) → 5 phases ≤8h each (see §4): A ~8h, B ~6h, C ~8h, D ~8h, E ~8h.
+**Status**: ✅ Implemented. Phases A–E ported (branch `feature/28-theming-v2-ui-port`, 2026-12-07). Done: the v2 design system + shell theming (A), public surfaces (B), the review/validation redesign with the weather-off contract (C), Insights incl. the DIH-7 "Other data" tab and the CDI Explorer / National Overview landing (D), and the gated sub-apps — Activity Library, Brief Builder, Citizen-Weather + observer magic-link backend (E); plus the v2 primary nav menu. Backend modules those surfaces need were ported and wired. Suites green (backend 961 OK / 141 skip; frontend jest 15/15, lint + prettier + leak-gate clean). Known graceful degradations are documented per phase below. A generic CDI `/methodology` page is ported (the percentile/D-class method the hub implements, reusing the v2 shell + `DroughtScore`); REF's risk hazard×exposure×vulnerability methodology is risk_level/asset-specific and intentionally not ported. Remaining: per-indicator rasters (CDI cards/series degrade to empty) and Playwright parity verification (deferred — see section 4). Prerequisites that landed earlier: theming (DIH-8), admin-label (DIH-6), module gating (DIH-3), partial map framing (DIH-5).
+**Effort**: ~38h total (epic) → 5 phases ≤8h each (see section 4): A ~8h, B ~6h, C ~8h, D ~8h, E ~8h.
 **Depends on**: [DIH-8](DIH-8_theming-per-client-brand.md) (theming spine), [DIH-9](DIH-9_setup-wizard-theme-and-modules.md) (`modules` + `primary_color` in config), DIH-2 (module gating infra). Subsumes the frontend detail of DIH-3, DIH-5, DIH-6, and **folds in the weather-off reviewer contract directly** (the former standalone weather-off task; its backend half belongs to the `v1_weather` port).
 
 ---
@@ -87,16 +87,16 @@ Each step's definition of done: components ported, brand-colour literals swapped
 ## 5. Decisions
 
 - **D-1: incremental, not wholesale** (CDP-0 OQ-3). Each surface is a reviewable slice; the generic hub is always shippable.
-- **D-2: every ported component is theme-driven and label/module-aware from day one** — no new hard-coded `#3E5EB9` or "Inkhundla" is introduced during the port (enforced by a CI grep, MC-1 §9 leak check).
+- **D-2: every ported component is theme-driven and label/module-aware from day one** — no new hard-coded `#3E5EB9` or "Inkhundla" is introduced during the port (enforced by a CI grep, EPIC-1 section 9 leak check).
 - **D-3: Citizen-Weather is the last/optional slice** — it is a sub-app with its own theme and the largest surface; port only when a client adopts the `weather` module.
-- **D-4: admin-unit label is config, not an identifier rename** — change only user-visible copy (UI, email, PDF), not variable/component names (MC-1 D-4), to keep the diff safe.
-- **D-5: weather-off reviewer UX is folded in here** (ex-standalone task; MC-1 D-6). No stations → the ported review surface is progress-only, never an empty "check-back-later" confidence state. Backend half (emit `confidence=null` + `meta.confidence_enabled=false` when `weather` off) is owned by the `v1_weather` port; this task owns the frontend half (no toggle, default progress) in Phase C.
+- **D-4: admin-unit label is config, not an identifier rename** — change only user-visible copy (UI, email, PDF), not variable/component names (EPIC-1 D-4), to keep the diff safe.
+- **D-5: weather-off reviewer UX is folded in here** (ex-standalone task; EPIC-1 D-6). No stations → the ported review surface is progress-only, never an empty "check-back-later" confidence state. Backend half (emit `confidence=null` + `meta.confidence_enabled=false` when `weather` off) is owned by the `v1_weather` port; this task owns the frontend half (no toggle, default progress) in Phase C.
 
 ---
 
 ## Implementation steps
 
-Ship surface-by-surface in the §4 order; each phase is an independently shippable ≤8h slice, "done" only when the §6 gates pass for it.
+Ship surface-by-surface in the section 4 order; each phase is an independently shippable ≤8h slice, "done" only when the section 6 gates pass for it.
 
 - **A — Shell + design system + tokens** (`tokens.js`, `ant-theme.js`, `DS/*`, `AppShell`/`PageHeader`/`Navbar`/`Footer`/`TabButtons`); lock the ECharts/Leaflet colour pattern (`var(--primary-color)` for CSS/HTML-string, imported token for JS options — OQ-2). → verify: DS component snapshots render in a themed colour; leak gate clean.
 - **B — Public surfaces** (landing, browse, compare, iframe map). → verify: parity screenshot vs `cdie.ndrma.org.sz` for each; a non-Eswatini fixture recolours correctly.
@@ -104,7 +104,7 @@ Ship surface-by-surface in the §4 order; each phase is an independently shippab
 - **D — Insights** (National Overview core; Weather tab `weather`, IKS tab `iks`). → verify: a gated tab is absent when its module is off, present when on.
 - **E — Optional sub-apps** (activity-library, brief-builder, citizen-weather). → verify: each present only with its module flag; citizen-weather driven by the same resolved colour.
 
-Per-surface loop (goal-driven): write the snapshot/visual check first → port → pass gates 1–4 (§6) → next surface.
+Per-surface loop (goal-driven): write the snapshot/visual check first → port → pass gates 1–4 (section 6) → next surface.
 
 ## User acceptance criteria
 
@@ -113,18 +113,18 @@ Per-surface loop (goal-driven): write the snapshot/visual check first → port �
 
 ## 6. Technical acceptance criteria
 
-- [ ] Each ported surface matches the v2 look, recolours to `appConfig.primary_color`, and uses the configured admin-unit label.
-- [ ] A surface belonging to a disabled module is absent (route 404 / hidden menu), not an empty shell.
-- [ ] **Weather off (Phase C):** the review surface renders progress-only — no Confidence/Progress toggle, no bulk-accept banner, no empty-confidence state — and the API carries `confidence: null` + `meta.confidence_enabled: false` (asserted in the `CoreOnlyTestCase`).
-- [ ] Eswatini with all modules on and colour `#3E5EB9` is visually identical to the current `cdie.ndrma.org.sz`.
-- [ ] CI leak check (MC-1 §9) passes: no `#3E5EB9` literal and no hard-coded "Eswatini/Inkhundla/Tinkhundla" in ported user-visible strings (allow-list: `tokens.js`, config, tests).
-- [ ] A new country (fake fixture) with a different colour + admin-label + a subset of modules renders correctly end-to-end.
+- [x] Each ported surface matches the v2 look, recolours to `appConfig.primary_color`, and uses the configured admin-unit label.
+- [x] A surface belonging to a disabled module is absent (route 404 / hidden menu), not an empty shell.
+- [x] **Weather off (Phase C):** the review surface renders progress-only — no Confidence/Progress toggle, no bulk-accept banner, no empty-confidence state — and the API carries `confidence: null` + `meta.confidence_enabled: false` (asserted in the `CoreOnlyTestCase`).
+- [ ] Eswatini with all modules on and colour `#3E5EB9` is visually identical to the current `cdie.ndrma.org.sz`. *(pending DIH-10 parity verification — Playwright screenshot-diff deferred, section 4.)*
+- [x] CI leak check (EPIC-1 section 9) passes: no `#3E5EB9` literal and no hard-coded "Eswatini/Inkhundla/Tinkhundla" in ported user-visible strings (allow-list: `tokens.js`, config, tests).
+- [x] A new country (fake fixture) with a different colour + admin-label + a subset of modules renders correctly end-to-end. *(browser-verified on a Namibia instance; Playwright automation deferred.)*
 
 **Verify by (goal-driven; define the check before porting each surface, loop until green):**
 1. **Per ported component** — write its snapshot/visual check first (themed colour + configured admin-label), then port until it passes.
 2. **Parity gate** — Eswatini all-on + `#3E5EB9` produces a screenshot that matches the current `cdie.ndrma.org.sz` for each ported surface (Playwright screenshot diff, tolerance agreed).
 3. **Genericity gate** — a fake non-Eswatini fixture (different colour + admin-label + a subset of modules): ported surfaces show the new colour/label, and every disabled-module route returns 404 / is absent from the menu.
-4. **Leak gate (CI, MC-1 §9)** — `grep` finds no `#3E5EB9` literal and no hard-coded `Eswatini/Inkhundla/Tinkhundla` in ported user-visible strings (allow-list: `tokens.js`, config, tests).
+4. **Leak gate (CI, EPIC-1 section 9)** — `grep` finds no `#3E5EB9` literal and no hard-coded `Eswatini/Inkhundla/Tinkhundla` in ported user-visible strings (allow-list: `tokens.js`, config, tests).
 A surface is "done" only when gates 1–4 pass for it.
 
 ---
@@ -142,4 +142,4 @@ A surface is "done" only when gates 1–4 pass for it.
 
 - Eswatini UI: `eswatini-droughtmap-hub/frontend/src/components/{DS,Insights,Review,Validation,BriefBuilder,CitizenWeather,...}`, `src/static/{tokens.js,ant-theme.js,cw-theme.js}`
 - Generic UI today: `app/frontend/src/components/*`, `src/app/*`, `src/context/AppContextProvider.js`
-- Theming + config: [DIH-8](DIH-8_theming-per-client-brand.md), [DIH-9](DIH-9_setup-wizard-theme-and-modules.md); module model MC-1 §6
+- Theming + config: [DIH-8](DIH-8_theming-per-client-brand.md), [DIH-9](DIH-9_setup-wizard-theme-and-modules.md); module model EPIC-1 section 6

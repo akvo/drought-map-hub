@@ -50,4 +50,4 @@
 
 ## 7. References
 
-- [WS-3 README](README.md) §3, invariant 4; MIS MT-013.
+- [WS-3 README](README.md) section 3, invariant 4; MIS MT-013.

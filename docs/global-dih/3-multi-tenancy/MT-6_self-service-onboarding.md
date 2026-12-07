@@ -9,7 +9,7 @@
 **Effort**: ~10h total (incl. agentic coding) → 2 phases ≤8h each: 6a auth/registration ~5h, 6b configure + boundary + key ~5h.
 **Depends on**: [MT-1](MT-1_tenant-model-scoping.md), [MT-4](MT-4_subdomain-routing.md), [MT-5](MT-5_email-per-tenant.md); reuses [DIH-4](../2-v2-porting/DIH-4_country-pack.md) boundary import
 
-> Mirrors Akvo MIS **MT-001/006**, plus this app's country-specific configure step. See [WS-3 README](README.md) §9.
+> Mirrors Akvo MIS **MT-001/006**, plus this app's country-specific configure step. See [WS-3 README](README.md) section 9.
 
 ---
 
@@ -53,4 +53,4 @@ A country should be able to stand up its whole **hub** workspace itself — acco
 
 ## 7. References
 
-- [WS-3 README](README.md) §8 (D-MT-2/3), §9; MIS MT-001/006; [DIH-4](../2-v2-porting/DIH-4_country-pack.md).
+- [WS-3 README](README.md) section 8 (D-MT-2/3), section 9; MIS MT-001/006; [DIH-4](../2-v2-porting/DIH-4_country-pack.md).

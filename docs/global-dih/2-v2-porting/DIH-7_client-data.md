@@ -16,7 +16,7 @@
 
 ## 1. Context
 
-A client may bring its own admin-level data. It is forced into one shape — a value per admin unit per month (MC-1 B-2) — and shown **only in Insights**, never feeding review or validation (B-6).
+A client may bring its own admin-level data. It is forced into one shape — a value per admin unit per month (EPIC-1 B-2) — and shown **only in Insights**, never feeding review or validation (B-6).
 
 ## 2. Scope
 
@@ -57,7 +57,7 @@ Both: idempotent upsert on (administration, dataset, period); reject (never crea
 
 **Frontend**: one generic "Other data" Insights tab lists `datasets` from config, renders a choropleth + table per key/month. Gated by the `datasets` module flag (DIH-3).
 
-## 4. Decisions (MC-1 Decision Log)
+## 4. Decisions (EPIC-1 Decision Log)
 
 - **D-5**: client data is a long table in its own optional app (B-2 shape; B-6 keeps it out of review/validation → no `Publication` link).
 
@@ -99,4 +99,4 @@ Both: idempotent upsert on (administration, dataset, period); reject (never crea
 
 ## 7. References
 
-- [MC-1](README.md) §3, §4.2, §4.4, §5 D-5, §8, B-2/B-6.
+- [EPIC-1](README.md) section 3, section 4.2, section 4.4, section 5 D-5, section 8, B-2/B-6.

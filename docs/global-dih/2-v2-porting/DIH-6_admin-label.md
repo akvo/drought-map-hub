@@ -29,7 +29,7 @@
 - Frontend: a `useAdminLabel()` hook; backend: ~~`settings.COUNTRY["admin_label"]`~~ `SiteConfig.admin_label`.
 - Replace user-facing literals, e.g. `ValidationTable.js:42,134,149` ("Inkhundla", "Tinkhundla", "Search Inkhundla") and copy in `static/config/review.js:46,51`, `static/config/activity.js:22`.
 
-## 4. Decisions (MC-1 Decision Log)
+## 4. Decisions (EPIC-1 Decision Log)
 
 - **D-4**: ~~admin label lives in `country.json`, delivered via `config.js`~~; **as built (#24): admin label lives in `SiteConfig.admin_label`, set in the setup wizard and delivered on the `appConfig` cookie.** Still: replace only user-visible strings, not identifiers.
 
@@ -53,7 +53,7 @@
 - [ ] Identifiers/variable names are untouched.
 - [ ] CI leak check passes: no hard-coded `Inkhundla/Tinkhundla` in user-visible frontend strings or email/PDF templates (allow-list: `source/`, tests, comments).
 
-**Verify by (goal-driven):** a frontend test renders a component with `admin_label={one:"District",many:"Districts"}` and asserts the rendered copy; the MC-1 §9 leak-check grep returns clean.
+**Verify by (goal-driven):** a frontend test renders a component with `admin_label={one:"District",many:"Districts"}` and asserts the rendered copy; the EPIC-1 section 9 leak-check grep returns clean.
 
 ## Phases (≤8h each)
 
@@ -68,4 +68,4 @@
 
 ## 7. References
 
-- [MC-1](README.md) §5 D-4, §2, §9 (leak check).
+- [EPIC-1](README.md) section 5 D-4, section 2, section 9 (leak check).

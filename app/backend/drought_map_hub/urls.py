@@ -38,6 +38,22 @@ if module_enabled("datasets"):
         6, path("api/", include("api.v1.v1_datasets.urls"), name="v1_datasets")
     )
 
+# Optional feature modules: each app's routes are wired only when its module
+# is enabled (DIH-2). Off -> the routes are absent -> 404. The apps stay in
+# INSTALLED_APPS regardless so their migrations always run.
+for _mod, _name in (
+    ("weather", "v1_weather"),
+    ("iks", "v1_iks"),
+    ("indicators", "v1_indicators"),
+    ("risk_level", "v1_risk_level"),
+    ("activity", "v1_activity"),
+    ("insights", "v1_insights"),
+):
+    if module_enabled(_mod):
+        urlpatterns.insert(
+            6, path("api/", include(f"api.v1.{_name}.urls"), name=_name)
+        )
+
 # Serve media files in development
 if settings.DEBUG:
     urlpatterns += static(

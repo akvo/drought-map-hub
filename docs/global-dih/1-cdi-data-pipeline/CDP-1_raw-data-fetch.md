@@ -2,7 +2,7 @@
 
 ## Feature: Raw data fetch adapters — CHIRPS, ERA5-Land, FLDAS, VIIRS (bbox subset at the source)
 
-**Task ID**: CDP-1 (sub-task of [MC-2](cdi-inhouse-percentiles.md))
+**Task ID**: CDP-1 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
 **Status**: Draft
@@ -220,7 +220,7 @@ PROVIDERS = {
 
 ## 11. References
 
-- Parent design: [MC-2](cdi-inhouse-percentiles.md) §1.2, §4.2
+- Parent design: [EPIC-2](cdi-inhouse-percentiles.md) section 1.2, section 4.2
 - GES DISC OPeNDAP retirement: https://disc.gsfc.nasa.gov/information/tools?title=OPeNDAP%20In%20The%20Cloud
 - Suomi-NPP end of delivery: https://www.earthdata.nasa.gov/data/alerts-outages/suomi-npp-data-product-delivery-cease-november-1-2026
 - Prior art: `akvo/drought-map-hub` `cdi/src/background-jobs/` (`job_00_login.sh`, `utils.sh`), including its pitfalls

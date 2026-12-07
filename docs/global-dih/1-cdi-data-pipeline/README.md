@@ -4,8 +4,8 @@
 > Today we download ready-made percentiles from NDMC, and NDMC only publishes Southern Africa.
 > This workstream computes the four CDI inputs ourselves from raw data, so any country can get a CDI.
 
-**Parent design**: [MC-2 — In-house CDI input percentiles](cdi-inhouse-percentiles.md)
-**Hub-side counterpart**: [MC-1 — Multi-country deployment](../2-v2-porting/README.md) · sibling workstream index [2 — Port V2 improvements](../2-v2-porting/README.md)
+**Parent design**: [EPIC-2 — In-house CDI input percentiles](cdi-inhouse-percentiles.md)
+**Hub-side counterpart**: [EPIC-1 — Multi-country deployment](../2-v2-porting/README.md) · sibling workstream index [2 — Port V2 improvements](../2-v2-porting/README.md)
 **Executed in**: **`akvo/drought-map-hub`** (the generic, multi-country DIH), folder `cdi/`. It is not executed in the Eswatini repos.
 **Source of the current pipeline code**: `akvo/eswatini-droughtmap-hub-cdi` `main @ e3651e9`, ported first by [CDP-0](CDP-0_port-eswatini-pipeline.md).
 **Status**: Planning. We are waiting for NDMC's answers on method (methodology email + follow-up).
@@ -50,7 +50,9 @@ flowchart LR
     NDMC(["NDMC method review"]) -. "refines defaults only — never gates" .-> E4
 ```
 
-**Before anything else:** CDP-0. The owner must first commit or stash the uncommitted local work in `drought-map-hub`: the Kenya config, `country.topojson`, `CDIMap.js`, and the others listed in CDP-0 §1.
+**Lightest first — before committing to the build:** [CDP-S](CDP-S_sources-math-spike.md) is a throwaway laptop spike (Eswatini, ESI first, a few months) that gives the one number proving we use the right sources and the right math — in-house vs NDMC. It is EPIC-2 section 11's *Spike* rows done as a genuine throwaway, not CDP-0…6. CDP-0 → CDP-6 are the production build that follows only if it passes.
+
+**Before the build:** CDP-0. The owner must first commit or stash the uncommitted local work in `drought-map-hub`: the Kenya config, `country.topojson`, `CDIMap.js`, and the others listed in CDP-0 section 1.
 
 **In-house first — build with working defaults, do not wait for NDMC (after CDP-0):**
 - CDP-2 (grid);
@@ -72,16 +74,16 @@ flowchart LR
 
 | Ref | Decision | Date |
 |---|---|---|
-| MC-2 D-1 | In-house first: build with working defaults, self-validate against NDMC's published files, NDMC's reply only refines (never blocks) | 2026-09-30, rev 2026-10-06, in-house-first 2026-10-28 |
-| MC-2 D-2 | Baseline per component: 40 years for SPI/ESI/SM, 14 years for EVI2 (VIIRS) | 2026-09-30 |
-| MC-2 D-5 | Keep the 0.05° grid and the STEP_0100 output contract | 2026-09-30 |
-| MC-2 D-7 | Full CDI where the data supports it; SPI-only (a rainfall index) for atoll states such as the Marshall Islands | 2026-10-06 |
+| EPIC-2 D-1 | In-house first: build with working defaults, self-validate against NDMC's published files, NDMC's reply only refines (never blocks) | 2026-09-30, rev 2026-10-06, in-house-first 2026-10-28 |
+| EPIC-2 D-2 | Baseline per component: 40 years for SPI/ESI/SM, 14 years for EVI2 (VIIRS) | 2026-09-30 |
+| EPIC-2 D-5 | Keep the 0.05° grid and the STEP_0100 output contract | 2026-09-30 |
+| EPIC-2 D-7 | Full CDI where the data supports it; SPI-only (a rainfall index) for atoll states such as the Marshall Islands | 2026-10-06 |
 
 ---
 
 ## Method details still being confirmed with NDMC
 
-Each already has a working default, so none blocks execution (in-house-first, MC-2 D-1). NDMC's answers only refine them.
+Each already has a working default, so none blocks execution (in-house-first, EPIC-2 D-1). NDMC's answers only refine them.
 
 | Method detail | Working default meanwhile | Affects |
 |---|---|---|
@@ -91,7 +93,7 @@ Each already has a working default, so none blocks execution (in-house-first, MC
 | Soil-moisture layer weights (FLDAS 0–100 cm) | 0.1/0.3/0.6 root zone | CDP-3 |
 | CHIRPS version (v2 vs v3) and SPI calibration | CHIRPS-2.0 | CDP-1, CDP-3 |
 | Example download/processing code from NDMC | not needed | CDP-1 |
-| Small-island suitability | answered 2026-10-28 (station-based) | MC-2 D-7, CDP-6 |
+| Small-island suitability | answered 2026-10-28 (station-based) | EPIC-2 D-7, CDP-6 |
 
 ---
 

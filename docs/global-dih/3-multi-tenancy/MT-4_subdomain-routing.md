@@ -52,4 +52,4 @@ The web app must know which tenant a request belongs to. MIS binds it to the **s
 
 ## 7. References
 
-- [WS-3 README](README.md) §3, invariant 3/6; MIS MT-008.
+- [WS-3 README](README.md) section 3, invariant 3/6; MIS MT-008.
