@@ -9,8 +9,11 @@ from rest_framework import status, serializers
 from rest_framework.decorators import (
     api_view,
     permission_classes,
+    throttle_classes,
 )
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.response import Response
+from django.core import signing
 from django.utils import timezone
 from django.contrib.auth import authenticate
 from django.http import HttpResponseRedirect
@@ -31,13 +34,17 @@ from api.v1.v1_users.serializers import (
     VerifyPasswordTokenSerializer,
     ResetPasswordSerializer,
     UserReviewerSerializer,
+    ObserverRequestLinkSerializer,
+    ObserverVerifyLinkSerializer,
 )
 from api.v1.v1_users.models import SystemUser, UserRoleTypes
+from api.v1.v1_users.constants import CS_LINK_SALT, CS_LINK_MAX_AGE
+from api.v1.v1_weather.citizen_science import dispatch_cs_magic_link
 from utils.custom_serializer_fields import validate_serializers_message
 from utils.default_serializers import DefaultResponseSerializer
 from uuid import uuid4
 from api.v1.v1_jobs.models import Jobs, JobTypes, JobStatus
-from utils.custom_permissions import IsAdmin
+from utils.custom_permissions import IsAdmin, IsReviewer
 from utils.custom_pagination import Pagination
 
 
@@ -353,6 +360,99 @@ def reset_password(request, version):
     )
 
 
+class CSLinkThrottle(AnonRateThrottle):
+    """Per-IP throttle for the public magic-link endpoints."""
+
+    scope = "cs_link"
+    rate = "10/hour"
+
+
+CS_LINK_SENT_MESSAGE = (
+    "If this email is registered, a sign-in link is on its way."
+)
+
+
+@extend_schema(
+    request=ObserverRequestLinkSerializer,
+    responses={200: DefaultResponseSerializer},
+    tags=["Auth"],
+    summary="Request a citizen-science observer sign-in link",
+)
+@api_view(["POST"])
+@throttle_classes([CSLinkThrottle])
+def observer_request_link(request, version):
+    serializer = ObserverRequestLinkSerializer(data=request.data)
+    # Same 200 whether or not the email belongs to an observer (no
+    # enumeration) — mirror of forgot_password.
+    if not serializer.is_valid():
+        return Response(
+            {"message": CS_LINK_SENT_MESSAGE}, status=status.HTTP_200_OK
+        )
+    user = SystemUser.objects.get(
+        email=serializer.validated_data["email"],
+        role=UserRoleTypes.observer,
+    )
+    dispatch_cs_magic_link(user)
+    return Response(
+        {"message": CS_LINK_SENT_MESSAGE}, status=status.HTTP_200_OK
+    )
+
+
+@extend_schema(
+    request=ObserverVerifyLinkSerializer,
+    responses={200: UserSerializer, 400: DefaultResponseSerializer},
+    tags=["Auth"],
+    summary="Exchange a magic-link token for a JWT session",
+)
+@api_view(["POST"])
+@throttle_classes([CSLinkThrottle])
+def observer_verify_link(request, version):
+    serializer = ObserverVerifyLinkSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(
+            {"message": validate_serializers_message(serializer.errors)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        pk = signing.loads(
+            serializer.validated_data["token"],
+            salt=CS_LINK_SALT,
+            max_age=CS_LINK_MAX_AGE,
+        )
+    except signing.BadSignature:
+        return Response(
+            {"message": "Invalid or expired sign-in link"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    user = SystemUser.objects.filter(
+        pk=pk,
+        role=UserRoleTypes.observer,
+        deleted_at__isnull=True,
+    ).first()
+    if not user:
+        return Response(
+            {"message": "Invalid or expired sign-in link"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    user.last_login = timezone.now()
+    # Opening a link only their inbox received proves address ownership.
+    user.email_verified = True
+    user.save(update_fields=["last_login", "email_verified"])
+    refresh = RefreshToken.for_user(user)
+    expiration_time = datetime.fromtimestamp(refresh.access_token["exp"])
+    expiration_time = timezone.make_aware(expiration_time)
+    data = {
+        "user": UserSerializer(instance=user).data,
+        "token": str(refresh.access_token),
+        "expiration_time": expiration_time,
+    }
+    response = Response(data, status=status.HTTP_200_OK)
+    response.set_cookie(
+        "AUTH_TOKEN", str(refresh.access_token), expires=expiration_time
+    )
+    return response
+
+
 class ReviewerListAPI(GenericAPIView):
     permission_classes = [IsAuthenticated, IsAdmin]
     serializer_class = UserReviewerSerializer
@@ -409,3 +509,70 @@ class ReviewerListAPI(GenericAPIView):
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)
+
+
+class ReviewerTreeAPI(GenericAPIView):
+    # Widened, not swapped: admins keep access (the start-publication picker
+    # needs this roster, and an admin with no organization is normal), and
+    # reviewers gain it because the Brief Builder lets a reviewer forward to
+    # colleagues in or outside their own group. Unpaginated by design — the
+    # whole roster, or the picker quietly lies about who exists.
+    #
+    # "Technical Working Group" is the reviewer's ``organization`` FK here
+    # (the hub has no technical_working_group field); reviewers are grouped by
+    # that organization, and those with none fall under "Unassigned".
+    permission_classes = [IsAuthenticated, IsAdmin | IsReviewer]
+
+    @extend_schema(
+        summary="Get reviewers tree",
+        description=(
+            "Fetch all reviewers grouped by organization (Technical Working "
+            "Group) for a TreeSelect picker."
+        ),
+        tags=["Admin"],
+        responses={200: inline_serializer("ReviewerTreeResponse", fields={})},
+    )
+    def get(self, request, *args, **kwargs):
+        qs = (
+            SystemUser.objects.filter(role=UserRoleTypes.reviewer)
+            .select_related("organization")
+            .order_by("organization__name", "name")
+        )
+
+        groups = {}
+        unassigned = []
+        for user in qs:
+            org = user.organization
+            if org:
+                groups.setdefault(org.id, (org, []))[1].append(user)
+            else:
+                unassigned.append(user)
+
+        def node(user):
+            return {
+                "value": user.id,
+                "title": user.name,
+                "subtitle": user.email,
+                "email_verified": user.email_verified,
+                "selectable": True,
+            }
+
+        tree = [
+            {
+                "value": f"twg-{org_id}",
+                "title": org.name,
+                "selectable": False,
+                "children": [node(user) for user in members],
+            }
+            for org_id, (org, members) in groups.items()
+        ]
+        if unassigned:
+            tree.append(
+                {
+                    "value": "twg-unassigned",
+                    "title": "Unassigned",
+                    "selectable": False,
+                    "children": [node(user) for user in unassigned],
+                }
+            )
+        return Response(tree)

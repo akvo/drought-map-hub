@@ -6,6 +6,7 @@ from api.v1.v1_users.models import (
     SystemUser,
     Ability,
 )
+from api.v1.v1_users.constants import UserRoleTypes
 from api.v1.v1_setup.models import Organization
 from utils.custom_serializer_fields import (
     CustomCharField,
@@ -118,6 +119,25 @@ class ForgotPasswordSerializer(serializers.Serializer):
                 "User with this email does not exist."
             )
         return value
+
+
+class ObserverRequestLinkSerializer(serializers.Serializer):
+    email = CustomEmailField()
+
+    def validate_email(self, value):
+        # Same trick as ForgotPasswordSerializer: the view answers with the
+        # same generic 200 whether or not this raises (no enumeration).
+        if not SystemUser.objects.filter(
+            email=value,
+            role=UserRoleTypes.observer,
+            deleted_at__isnull=True,
+        ).exists():
+            raise serializers.ValidationError("Not an observer email.")
+        return value
+
+
+class ObserverVerifyLinkSerializer(serializers.Serializer):
+    token = serializers.CharField()
 
 
 class ResetPasswordSerializer(serializers.Serializer):
