@@ -128,14 +128,14 @@ const InsightsShell = ({ children, isSignedIn = false }) => {
             </div>
 
             {/* Tab row inside container */}
-            <div className="flex items-center gap-6 px-4 bg-white border-b border-cardBorder overflow-x-auto">
+            <div className="flex items-center gap-6 px-4 bg-white border-b border-cardBorder">
               {visibleTabs.map((opt) => {
                 const active = opt.value === activeTab;
                 return (
                   <button
                     key={opt.value}
                     onClick={() => router.push(opt.href)}
-                    className={`py-3.5 text-sm font-bold relative transition-colors focus:outline-none -mb-px whitespace-nowrap ${
+                    className={`py-3.5 text-sm font-bold relative transition-colors focus:outline-none -mb-px ${
                       active
                         ? "text-primary border-b-2 border-primary"
                         : "text-neutral-400 hover:text-neutral-600"
