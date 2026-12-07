@@ -58,6 +58,8 @@ API_APPS = [
     "api.v1.v1_iks",
     "api.v1.v1_indicators",
     "api.v1.v1_risk_level",
+    "api.v1.v1_activity",
+    "api.v1.v1_insights",
 ]
 
 # Add third party apps below

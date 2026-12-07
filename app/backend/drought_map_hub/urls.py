@@ -46,6 +46,8 @@ for _mod, _name in (
     ("iks", "v1_iks"),
     ("indicators", "v1_indicators"),
     ("risk_level", "v1_risk_level"),
+    ("activity", "v1_activity"),
+    ("insights", "v1_insights"),
 ):
     if module_enabled(_mod):
         urlpatterns.insert(
