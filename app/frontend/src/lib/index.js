@@ -6,4 +6,10 @@ import * as auth from "./auth";
 
 export { auth };
 // Avoid star exports for modules with server actions to prevent conflicts
-export { api, setupApiFormData } from "./api";
+export {
+  api,
+  apiText,
+  getSourceFileBase64,
+  setupApiFormData,
+  saveSetupConfig,
+} from "./api";

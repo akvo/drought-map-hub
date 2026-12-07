@@ -38,6 +38,33 @@ class SystemUser(AbstractBaseUser, PermissionsMixin, SoftDeletes):
         blank=True,
         related_name='users',
     )
+    # Citizen-science (Phase E). `manages_citizen_science` is a delegated
+    # grant (not a role) — the holder keeps their reviewer seat. The observer
+    # fields carry the observer's bound administration + station metadata;
+    # all NULL for admins/reviewers. String FK ref avoids a circular import
+    # (v1_publication already depends on v1_users).
+    manages_citizen_science = models.BooleanField(
+        default=False,
+        help_text=(
+            "Can manage citizen-science stations and observers, without "
+            "being an admin."
+        ),
+    )
+    administration = models.ForeignKey(
+        "v1_publication.Administration",
+        on_delete=models.PROTECT,
+        related_name="observers",
+        default=None,
+        null=True,
+        blank=True,
+    )
+    station_name = models.CharField(
+        max_length=120, default=None, null=True, blank=True
+    )
+    station_sensors = models.JSONField(default=list, blank=True)
+    station_type = models.CharField(
+        max_length=60, default=None, null=True, blank=True
+    )
 
     objects = UserManager()
 
@@ -79,6 +106,17 @@ class SystemUser(AbstractBaseUser, PermissionsMixin, SoftDeletes):
 
     class Meta:
         db_table = "system_user"
+        constraints = [
+            # One active observer per administration -> one reading stream
+            # per administration by construction (citizen science, Phase E).
+            models.UniqueConstraint(
+                fields=["administration"],
+                condition=models.Q(
+                    role=UserRoleTypes.observer, deleted_at__isnull=True
+                ),
+                name="uniq_observer_per_administration",
+            )
+        ]
 
 
 class Ability(models.Model):

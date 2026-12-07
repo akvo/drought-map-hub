@@ -1,5 +1,5 @@
 import { auth, getAppConfig } from "@/lib";
-import { FeedbackSection, LogoSection, Navbar } from "@/components";
+import { FeedbackSection, LogoSection, PublicShell } from "@/components";
 import {
   ADMIN_LABEL_DEFAULT,
   APP_SETTINGS,
@@ -12,8 +12,7 @@ const AboutPage = async () => {
   const appConfig = await getAppConfig();
   const twgOrgs = appConfig?.organizations?.filter((org) => org.is_twg) || [];
   return (
-    <div className="w-full min-h-screen">
-      <Navbar session={session} />
+    <PublicShell session={session}>
       <div className="container w-full h-full relative space-y-4 xl:space-y-8 pt-3 pb-9">
         <div className="w-full space-y-2">
           <div className="w-full">
@@ -237,7 +236,7 @@ const AboutPage = async () => {
       </div>
       <LogoSection />
       <FeedbackSection />
-    </div>
+    </PublicShell>
   );
 };
 

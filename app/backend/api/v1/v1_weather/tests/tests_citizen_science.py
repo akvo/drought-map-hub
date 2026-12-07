@@ -1,4 +1,3 @@
-from unittest import skip
 from io import StringIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -25,11 +24,6 @@ HHUKWINI_ADM = 4588078
 KWALUSENI_ADM = 2042786
 
 
-@skip(
-    "DIH port: needs Phase-E SystemUser fields "
-    "(administration, station_name, manages_citizen_science, etc.), "
-    "citizen-science expansion, deferred"
-)
 @override_settings(USE_TZ=False, TEST_ENV=True)
 class CitizenScienceTests(APITestCase):
     def setUp(self):

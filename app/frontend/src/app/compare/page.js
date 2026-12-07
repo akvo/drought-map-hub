@@ -3,7 +3,7 @@ import {
   CompareMapForm,
   FeedbackSection,
   LogoSection,
-  Navbar,
+  PublicShell,
 } from "@/components";
 import { api, auth, getAppConfig } from "@/lib";
 import { APP_SETTINGS } from "@/static/config";
@@ -21,8 +21,7 @@ const ComparePage = async ({ searchParams }) => {
   const dates = await api("GET", "/dates");
   const baseURL = process.env.WEBDOMAIN;
   return (
-    <div className="w-full min-h-screen">
-      <Navbar session={session} />
+    <PublicShell session={session}>
       <div className="container w-full h-full relative space-y-4 xl:space-y-8 pt-3 pb-9">
         <div className="w-full space-y-2">
           <div className="w-full border-b border-b-neutral-200 pb-4">
@@ -38,7 +37,7 @@ const ComparePage = async ({ searchParams }) => {
       </div>
       <LogoSection />
       <FeedbackSection />
-    </div>
+    </PublicShell>
   );
 };
 

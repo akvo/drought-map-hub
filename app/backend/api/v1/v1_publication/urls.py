@@ -24,9 +24,32 @@ from .validation.view import (
     ValidationDecisionAPI,
     ValidationHistoryAPI,
 )
+from .brief.view import (
+    BriefForwardView,
+    BriefSituationView,
+)
+from .insights.view import (
+    CDIExplorerStatsAPI,
+    CDIExplorerSeriesAPI,
+)
 
 urlpatterns = [
     re_path(r"^(?P<version>(v1))/config.js", get_config_file),
+    # CDI Explorer (Insights). Under /cdi/ and anchored with a trailing `$`:
+    # the publication-details patterns have no trailing `$`, so a nested route
+    # would be swallowed by a prefix match.
+    re_path(
+        r"^(?P<version>(v1))/cdi/administrations/"
+        r"(?P<administration_id>[0-9]+)/stats$",
+        CDIExplorerStatsAPI.as_view(),
+        name="cdi-explorer-stats",
+    ),
+    re_path(
+        r"^(?P<version>(v1))/cdi/administrations/"
+        r"(?P<administration_id>[0-9]+)/series$",
+        CDIExplorerSeriesAPI.as_view(),
+        name="cdi-explorer-series",
+    ),
     re_path(
         r"^(?P<version>(v1))/reviewer/reviews",
         ReviewViewSet.as_view({"get": "list", "post": "create"}),
@@ -154,5 +177,15 @@ urlpatterns = [
         r"^(?P<version>(v1))/dates",
         PublicationDateAPI.as_view(),
         name="publication-dates",
+    ),
+    re_path(
+        r"^(?P<version>(v1))/brief/forward$",
+        BriefForwardView.as_view(),
+        name="brief-forward",
+    ),
+    re_path(
+        r"^(?P<version>(v1))/brief/(?P<administration_id>[0-9]+)/situation$",
+        BriefSituationView.as_view(),
+        name="brief-situation",
     ),
 ]

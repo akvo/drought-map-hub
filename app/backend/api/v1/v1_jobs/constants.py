@@ -8,6 +8,10 @@ class JobTypes:
     download_geonode_dataset = 7
     new_user_password_setup = 8
     send_feedback = 9
+    # Citizen-science background jobs (Phase E): observer reminder emails and
+    # the passwordless magic-link login.
+    cs_reminder = 10
+    cs_magic_link = 11
 
     FieldStr = {
         test: "test",
@@ -19,6 +23,8 @@ class JobTypes:
         download_geonode_dataset: "download_geonode_dataset",
         new_user_password_setup: "new_user_password_setup",
         send_feedback: "send_feedback",
+        cs_reminder: "cs_reminder",
+        cs_magic_link: "cs_magic_link",
     }
 
 

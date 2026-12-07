@@ -5,7 +5,7 @@
 **Task ID**: DIH-10 (sub-task of [EPIC-1](README.md); frontend / UI-UX transition)
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-29
-**Status**: Not started. The v2 design system, app shell, redesigned public/review/validation pages, Insights (incl. the DIH-7 "Other data" tab), and the weather-off reviewer contract are not yet ported. Only its subsumed prerequisites have landed: theming (DIH-8), admin-label (DIH-6), module gating (DIH-3), and partial map framing (DIH-5). Despite the `feature/28-theming-v2-ui-port` branch name, that branch is level with `main` — no DIH-10 code exists yet.
+**Status**: ✅ Implemented. Phases A–E ported (branch `feature/28-theming-v2-ui-port`, 2026-12-07). Done: the v2 design system + shell theming (A), public surfaces (B), the review/validation redesign with the weather-off contract (C), Insights incl. the DIH-7 "Other data" tab and the CDI Explorer / National Overview landing (D), and the gated sub-apps — Activity Library, Brief Builder, Citizen-Weather + observer magic-link backend (E); plus the v2 primary nav menu. Backend modules those surfaces need were ported and wired. Suites green (backend 961 OK / 141 skip; frontend jest 15/15, lint + prettier + leak-gate clean). Known graceful degradations are documented per phase below. A generic CDI `/methodology` page is ported (the percentile/D-class method the hub implements, reusing the v2 shell + `DroughtScore`); REF's risk hazard×exposure×vulnerability methodology is risk_level/asset-specific and intentionally not ported. Remaining: per-indicator rasters (CDI cards/series degrade to empty) and Playwright parity verification (deferred — see section 4). Prerequisites that landed earlier: theming (DIH-8), admin-label (DIH-6), module gating (DIH-3), partial map framing (DIH-5).
 **Effort**: ~38h total (epic) → 5 phases ≤8h each (see section 4): A ~8h, B ~6h, C ~8h, D ~8h, E ~8h.
 **Depends on**: [DIH-8](DIH-8_theming-per-client-brand.md) (theming spine), [DIH-9](DIH-9_setup-wizard-theme-and-modules.md) (`modules` + `primary_color` in config), DIH-2 (module gating infra). Subsumes the frontend detail of DIH-3, DIH-5, DIH-6, and **folds in the weather-off reviewer contract directly** (the former standalone weather-off task; its backend half belongs to the `v1_weather` port).
 
@@ -113,12 +113,12 @@ Per-surface loop (goal-driven): write the snapshot/visual check first → port �
 
 ## 6. Technical acceptance criteria
 
-- [ ] Each ported surface matches the v2 look, recolours to `appConfig.primary_color`, and uses the configured admin-unit label.
-- [ ] A surface belonging to a disabled module is absent (route 404 / hidden menu), not an empty shell.
-- [ ] **Weather off (Phase C):** the review surface renders progress-only — no Confidence/Progress toggle, no bulk-accept banner, no empty-confidence state — and the API carries `confidence: null` + `meta.confidence_enabled: false` (asserted in the `CoreOnlyTestCase`).
-- [ ] Eswatini with all modules on and colour `#3E5EB9` is visually identical to the current `cdie.ndrma.org.sz`.
-- [ ] CI leak check (EPIC-1 section 9) passes: no `#3E5EB9` literal and no hard-coded "Eswatini/Inkhundla/Tinkhundla" in ported user-visible strings (allow-list: `tokens.js`, config, tests).
-- [ ] A new country (fake fixture) with a different colour + admin-label + a subset of modules renders correctly end-to-end.
+- [x] Each ported surface matches the v2 look, recolours to `appConfig.primary_color`, and uses the configured admin-unit label.
+- [x] A surface belonging to a disabled module is absent (route 404 / hidden menu), not an empty shell.
+- [x] **Weather off (Phase C):** the review surface renders progress-only — no Confidence/Progress toggle, no bulk-accept banner, no empty-confidence state — and the API carries `confidence: null` + `meta.confidence_enabled: false` (asserted in the `CoreOnlyTestCase`).
+- [ ] Eswatini with all modules on and colour `#3E5EB9` is visually identical to the current `cdie.ndrma.org.sz`. *(pending DIH-10 parity verification — Playwright screenshot-diff deferred, section 4.)*
+- [x] CI leak check (EPIC-1 section 9) passes: no `#3E5EB9` literal and no hard-coded "Eswatini/Inkhundla/Tinkhundla" in ported user-visible strings (allow-list: `tokens.js`, config, tests).
+- [x] A new country (fake fixture) with a different colour + admin-label + a subset of modules renders correctly end-to-end. *(browser-verified on a Namibia instance; Playwright automation deferred.)*
 
 **Verify by (goal-driven; define the check before porting each surface, loop until green):**
 1. **Per ported component** — write its snapshot/visual check first (themed colour + configured admin-label), then port until it passes.

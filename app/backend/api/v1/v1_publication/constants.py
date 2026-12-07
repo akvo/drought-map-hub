@@ -190,3 +190,12 @@ class AgreementFilter:
 
 # Bulk-validated decisions get generated reasoning (fixed prefix for audit).
 BULK_REASONING_PREFIX = "Bulk-validated:"
+
+# Every extracted index is a percentile rank on a common 0-1 scale, so one
+# unit token covers all four CDI component indicators.
+PCT_RANK_UNITS = "pct_rank"
+
+# CDI Explorer window bounds. 12 = the D-class history strip length; 120 caps
+# a crafted from/to so it cannot walk the whole publication history.
+CDI_EXPLORER_DEFAULT_MONTHS = 12
+CDI_EXPLORER_MAX_MONTHS = 120

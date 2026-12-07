@@ -1,0 +1,27 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`DIH-10 Phase A components matches snapshot 1`] = `
+<div>
+  <div
+    class="flex min-w-0 flex-1 flex-col gap-4 border bg-white p-4 border-cardBorder"
+  >
+    <span
+      class="text-base font-normal leading-6 text-[#333333]"
+    >
+      Reviewed
+    </span>
+    <span
+      class="flex flex-col gap-1"
+    >
+      <span
+        class="text-[28px] font-bold leading-[42px] text-[#333333]"
+      >
+        42
+      </span>
+      <span
+        class="flex flex-wrap items-center gap-2 text-sm leading-[21px] text-[#606060]"
+      />
+    </span>
+  </div>
+</div>
+`;

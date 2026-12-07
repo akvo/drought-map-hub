@@ -16,7 +16,19 @@ import CDIMapLegend from "./CDIMapLegend";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getAppConfig } from "@/lib";
 
-const CDIGeoJSON = ({ geoData, onEachFeature, style }) => {
+// DIH-5: the real framing is fitBounds() on the loaded boundary (see
+// CDIGeoJSON). These are only the pre-load view and are world-generic, not
+// country-tuned — any country frames correctly once its boundary loads. A
+// caller or config can still override them via props.
+const DEFAULT_ZOOM = 5;
+const DEFAULT_MIN_ZOOM = 2;
+
+const CDIGeoJSON = ({
+  geoData,
+  onEachFeature,
+  style,
+  layerKey = "geodata",
+}) => {
   const map = useMap();
   const { refreshMap } = useAppContext();
   const layerRef = useRef(null);
@@ -31,7 +43,7 @@ const CDIGeoJSON = ({ geoData, onEachFeature, style }) => {
 
   return (
     <GeoJSON
-      key="geodata"
+      key={layerKey}
       data={geoData}
       weight={1}
       onEachFeature={(feature, layer) => onEachFeature(feature, layer, map)}
@@ -54,6 +66,7 @@ const CDIMap = ({
   onFeature,
   onClick = () => {},
   style = {},
+  layerKey = "geodata",
   ...props
 }) => {
   const [mapCenter, setMapCenter] = useState(null);
@@ -62,14 +75,20 @@ const CDIMap = ({
   const geoData = appContext?.geoData || window?.topojson;
 
   const onEachFeature = (feature, layer) => {
-    const { fillColor, weight, color } =
-      typeof onFeature === "function" ? onFeature(feature) : {};
+    const custom = typeof onFeature === "function" ? onFeature(feature) : {};
     layer.setStyle({
       ...styleOptions,
-      fillColor: fillColor || dotShapeOptions?.fillColor,
-      weight: weight || styleOptions?.weight,
-      color: color || styleOptions?.color,
+      fillColor: custom?.fillColor || dotShapeOptions?.fillColor,
+      fillOpacity: custom?.fillOpacity ?? styleOptions?.fillOpacity,
+      weight: custom?.weight ?? styleOptions?.weight,
+      color: custom?.color || styleOptions?.color,
+      opacity: custom?.opacity ?? styleOptions?.opacity,
     });
+    // National Overview highlights the selected admin unit by raising it above
+    // its neighbours (INS-3); other callers never set this flag.
+    if (custom?.bringToFront) {
+      layer.bringToFront();
+    }
     layer.on({
       click: () => (typeof onClick === "function" ? onClick(feature) : null),
     });
@@ -115,12 +134,14 @@ const CDIMap = ({
       <Map
         center={mapCenter}
         height={80}
-        zoom={6}
-        minZoom={5}
+        zoom={DEFAULT_ZOOM}
+        minZoom={DEFAULT_MIN_ZOOM}
         scrollWheelZoom={false}
         {...props}
       >
-        {() => <CDIGeoJSON {...{ geoData, onEachFeature }} style={style} />}
+        {() => (
+          <CDIGeoJSON {...{ geoData, onEachFeature, layerKey }} style={style} />
+        )}
       </Map>
     </div>
   );

@@ -3,7 +3,7 @@
 import { Button, Form, Input, message, Result } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogoSection, Navbar, SubmitButton } from "@/components";
+import { LogoSection, PublicShell, SubmitButton } from "@/components";
 import { api, auth } from "@/lib";
 
 const { useForm } = Form;
@@ -39,8 +39,7 @@ const FeedbackPage = () => {
   }, [loadCurrentUser]);
 
   return (
-    <div className="w-full min-h-screen">
-      <Navbar session={currentUser} />
+    <PublicShell session={currentUser}>
       <div className="container w-full h-full relative pt-3 pb-9">
         <div className="w-full space-y-2 px-6">
           <div className="w-full border-b border-b-neutral-200 py-8">
@@ -139,7 +138,7 @@ const FeedbackPage = () => {
         </div>
       </div>
       <LogoSection />
-    </div>
+    </PublicShell>
   );
 };
 

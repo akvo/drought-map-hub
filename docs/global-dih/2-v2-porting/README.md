@@ -34,7 +34,7 @@ Grouped by natural deliverable. The per-task docs linked under each epic are its
 | **E2** | **Optional GeoNode + durable storage** | [DIH-1](DIH-1_v1-geonode-optional-app.md) (1a `v1_geonode`, 1b `STORAGE_PATH` + compose volume) — bootstrapped in [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md) D-4 | E1 | ~1d |
 | **E3** | **Country adaptation** — a new country served from a pack | [DIH-4](DIH-4_country-pack.md) pack + `country.json` · [DIH-5](DIH-5_map-framing.md) map framing · [DIH-6](DIH-6_admin-label.md) admin label (UI/email/PDF) | E1, MT-1 | ~2d |
 | **E4** | **Client data** — generic per-admin datasets | [DIH-7](DIH-7_client-data.md) `v1_datasets` model + import + read-only API + "Other data" Insights tab | E1 | ~1.5d |
-| **E5** | **Theming + v2 UI port** — the Eswatini v2 look, theme-driven & module-gated | [DIH-8](DIH-8_theming-per-client-brand.md) brand colour · [DIH-10](DIH-10_v2-ui-surface-port.md) design system + shell + pages (subsumes DIH-3/5/6 frontend detail + weather-off reviewer contract) | E1, E3 | ~3–4d |
+| **E5** | **Theming + v2 UI port** — the Eswatini v2 look, theme-driven & module-gated | [DIH-8](DIH-8_theming-per-client-brand.md) brand colour · [DIH-10](DIH-10_v2-ui-surface-port.md) design system + shell + pages (subsumes DIH-3/5/6 frontend detail + weather-off reviewer contract) — ✅ DIH-10 implemented 2026-12-07 | E1, E3 | ~3–4d |
 
 **WS-2 total ≈ 2 weeks**, dominated by **E5** (the UI surface port is real work even with Claude; the rest is wiring over a working Eswatini reference).
 

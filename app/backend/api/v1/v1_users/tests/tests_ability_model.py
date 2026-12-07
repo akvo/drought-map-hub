@@ -75,4 +75,6 @@ class AbilityModelTestCase(TestCase):
         call_command(
             "generate_roles_n_abilities_seeder"
         )
-        self.assertEqual(Ability.objects.count(), 12)
+        # 8 admin + 4 reviewer (Publication/Review) + 5 Activity abilities
+        # (admin CRUD 4 + reviewer read 1), added with the v1_activity port.
+        self.assertEqual(Ability.objects.count(), 17)

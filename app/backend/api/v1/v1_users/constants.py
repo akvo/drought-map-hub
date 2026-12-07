@@ -16,6 +16,14 @@ class UserRoleTypes:
     }
 
 
+# Citizen-science magic link (Phase E): a purpose-salted signed pk, framework
+# signing only — no token table. 7-day validity per the product brief. The
+# salt must match between the generator (v1_jobs.job._cs_link_token) and the
+# verifier (v1_users.views.observer_verify_link).
+CS_LINK_SALT = "cs-magic-link"
+CS_LINK_MAX_AGE = 7 * 24 * 3600
+
+
 class ActionEnum(Enum):
     CREATE = 'create'
     READ = 'read'
