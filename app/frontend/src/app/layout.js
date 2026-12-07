@@ -29,7 +29,12 @@ export default async function RootLayout({ children }) {
   // `text-primary-foreground` / `bg-primary-active` Tailwind classes.
   const theme = resolveTheme(appConfig?.theme);
   return (
-    <html lang="en">
+    // overflow-x-clip on <html> clips the ~8-15px that the full-bleed
+    // `w-screen` (100vw) sections overshoot the viewport by once a vertical
+    // scrollbar is present. It must live on <html> (the viewport's overflow
+    // owner) — on <body> it does not propagate. `clip` (not `hidden`) avoids
+    // creating a scroll container that would break position:sticky.
+    <html lang="en" className="overflow-x-clip">
       <body
         style={{
           "--primary-color": theme.background,
