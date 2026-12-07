@@ -1,7 +1,17 @@
-const AuthLayout = ({ children }) => {
+import { auth } from "@/lib";
+import { LogoSection, Navbar } from "@/components";
+
+// Login / forgot-password / reset-password are public pages: REF renders them
+// inside the public shell (Navbar + LogoSection), not a bare card. The hub does
+// the same here — each public page carries its own Navbar (D-A1), and the
+// global Footer comes from the root layout.
+const AuthLayout = async ({ children }) => {
+  const session = await auth.getSession();
   return (
-    <div className="w-full min-h-screen bg-image-login bg-no-repeat bg-center bg-cover flex flex-row items-center justify-center">
-      {children}
+    <div className="w-full min-h-screen bg-white flex flex-col">
+      <Navbar session={session} />
+      <div className="container w-full flex-1">{children}</div>
+      <LogoSection />
     </div>
   );
 };

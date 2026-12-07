@@ -18,6 +18,8 @@ const publicRoutes = [
   "/browse",
   "/compare",
   "/methodology",
+  "/faq",
+  "/privacy-policy",
   "/detailed-insights",
   // The /citizen-weather landing is the observer magic-link sign-in page and
   // is public; its /observe and /admin subroutes are gated below.

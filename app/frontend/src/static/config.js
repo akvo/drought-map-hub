@@ -223,15 +223,7 @@ export const EXPORT_FORMAT_OPTIONS = [
 export const PUBLIC_MENU_ITEMS = [
   {
     url: "/",
-    label: "Home",
-  },
-  {
-    url: "/browse",
-    label: "Browse",
-  },
-  {
-    url: "/compare",
-    label: "Compare",
+    label: "National overview",
   },
   {
     url: "/detailed-insights",
@@ -258,6 +250,31 @@ export const PUBLIC_MENU_ITEMS = [
     url: "/about",
     label: "About",
     align: "right",
+  },
+];
+
+// Footer link columns (v2, DIH-10). Matches REF; FAQ and Privacy policy are
+// stub pages (app/faq, app/privacy-policy) kept generic per instance.
+export const FOOTER_LINK_COLUMNS = [
+  {
+    title: "Product",
+    links: [
+      { label: "National overview", url: "/" },
+      { label: "Drought review", url: "/reviews" },
+      { label: "Drought validation", url: "/validations" },
+      { label: "Detailed insights", url: "/detailed-insights" },
+      { label: "Activity library", url: "/activity-library" },
+    ],
+  },
+  {
+    title: "General",
+    links: [
+      { label: "About", url: "/about" },
+      { label: "Contact", url: "/feedback" },
+      { label: "FAQ", url: "/faq" },
+      { label: "Methodology", url: "/methodology" },
+      { label: "Privacy policy", url: "/privacy-policy" },
+    ],
   },
 ];
 

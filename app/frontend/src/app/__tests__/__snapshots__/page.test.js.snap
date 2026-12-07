@@ -18,27 +18,7 @@ exports[`HomePage renders correctly & match with the snapshot 1`] = `
           <button
             class="px-6 py-3 transition-colors duration-300 text-primary-foreground hover:bg-primary-active"
           >
-            Home
-          </button>
-        </a>
-        <a
-          class="text-neutral-50"
-          href="/browse"
-        >
-          <button
-            class="px-6 py-3 transition-colors duration-300 text-primary-foreground hover:bg-primary-active"
-          >
-            Browse
-          </button>
-        </a>
-        <a
-          class="text-neutral-50"
-          href="/compare"
-        >
-          <button
-            class="px-6 py-3 transition-colors duration-300 text-primary-foreground hover:bg-primary-active"
-          >
-            Compare
+            National overview
           </button>
         </a>
         <a
