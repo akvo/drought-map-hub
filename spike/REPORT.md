@@ -170,7 +170,10 @@ What genuinely can differ by region (and how to handle it):
 - **Data coverage, not method.** CHIRPS covers 50°S–50°N, so SPI's rainfall source does
   not reach the high latitudes; ERA5-Land, VIIRS and FLDAS are effectively global land.
   Above ~50° a rainfall substitute is needed. This is a coverage gap to plan around, not
-  a sign the math fails.
+  a sign the math fails. The sharpest case is small islands, where sub-km islets fall
+  below the ~4 km grids — measured and handled in EPIC-2 (the full CDI where the data
+  supports it, a rainfall-only SPI profile for atolls, NDMC-confirmed): see
+  [`cdi-inhouse-percentiles.md` section 1.2b and decision D-7](../docs/global-dih/1-cdi-data-pipeline/cdi-inhouse-percentiles.md).
 - **Arid / dry-season SPI** is weaker wherever rainfall totals approach zero — we saw it
   in Eswatini's own dry season. That it appears *within* this region is the point: it is
   an intrinsic property of SPI, not a Southern-Africa artifact, so it transfers (as a
