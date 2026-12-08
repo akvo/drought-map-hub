@@ -33,6 +33,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import warnings
 from dataclasses import dataclass
 from datetime import date
@@ -385,11 +386,26 @@ def read_chirps_window(year: int, month: int, version: str = "v2.0"):
     env = rasterio.Env(
         GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
         CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".cog,.tif",
+        # CHC's server is intermittently flaky: it occasionally serves a
+        # truncated body or an HTML error page, which GDAL then rejects with
+        # "not recognized as a supported file format". Let GDAL retry HTTP
+        # 429/5xx itself, and retry the open below for a bad body sneaking
+        # through with a 200.
+        GDAL_HTTP_MAX_RETRY="3",
+        GDAL_HTTP_RETRY_DELAY="2",
     )
-    with env, rasterio.open(f"/vsicurl/{url}") as src:
-        win = _window_from_bounds(src, left, bottom, right, top)
-        arr = src.read(1, window=win).astype("float64")
-        transform = src.window_transform(win)
+    from rasterio.errors import RasterioIOError
+    for attempt in range(3):
+        try:
+            with env, rasterio.open(f"/vsicurl/{url}") as src:
+                win = _window_from_bounds(src, left, bottom, right, top)
+                arr = src.read(1, window=win).astype("float64")
+                transform = src.window_transform(win)
+            break
+        except RasterioIOError:
+            if attempt == 2:
+                raise
+            time.sleep(2 * (attempt + 1))  # ponytail: linear backoff, fine for a 3-try spike fetch
     arr = np.where(arr < 0, np.nan, arr)  # CHIRPS nodata −9999 / ocean
     np.savez(
         cache, arr=arr, transform=np.array(transform[:6], dtype="float64")

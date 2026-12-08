@@ -106,7 +106,8 @@ def panel(ax, p01, grid, title):
         s.set_edgecolor("#bbbbbb")
 
 
-def build(month_str: str, out: Path, baseline: str, chirps: str) -> int:
+def build(month_str: str, out: Path, baseline: str, chirps: str,
+          params: list[str]) -> int:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -117,11 +118,11 @@ def build(month_str: str, out: Path, baseline: str, chirps: str) -> int:
     def log(*_a, **_k):
         pass
 
-    nc_path = _find_era5_nc(month)
+    nc_path = _find_era5_nc(month) if "esi" in params else None
 
     rows = []  # (label, inhouse_p, ndmc_p, metrics)
-    for param, label in (("spi", f"SPI-3  (CHIRPS {chirps})"),
-                         ("esi", "ESI  (ERA5-Land)")):
+    panels = [("spi", f"SPI-3  (CHIRPS {chirps})"), ("esi", "ESI  (ERA5-Land)")]
+    for param, label in [pl for pl in panels if pl[0] in params]:
         ndmc_p, grid = sc.read_ndmc(param, year, month)
         if param == "spi":
             inh = sc.inhouse_spi(year, month, grid, baseline, chirps, log)
@@ -177,10 +178,13 @@ def main(argv=None) -> int:
     ap.add_argument("--baseline", default="rolling",
                     choices=["fixed", "rolling"])
     ap.add_argument("--chirps", default="v3.0", choices=["v2.0", "v3.0"])
+    ap.add_argument("--params", default="spi,esi",
+                    help="comma-separated subset of {spi,esi} (default both)")
     ap.add_argument("--out", default="sample_eswatini_2016-02.png",
                     help="output PNG path (relative paths land in spike/)")
     args = ap.parse_args(argv)
-    return build(args.month, Path(args.out), args.baseline, args.chirps)
+    params = [p.strip() for p in args.params.split(",") if p.strip()]
+    return build(args.month, Path(args.out), args.baseline, args.chirps, params)
 
 
 if __name__ == "__main__":

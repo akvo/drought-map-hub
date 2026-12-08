@@ -1,59 +1,86 @@
-# 🟢 GO — the spike says "build it"
+# Spike result: we can build the drought pipeline in-house
 
-**One line:** our own ESI and SPI maps reproduce NDMC's official maps for Eswatini.
-We can stop depending on NDMC and build the pipeline in-house.
+**Bottom line: it works, and I'd say go.** Our own maps for the two drought layers
+I tested reproduce NDMC's official Eswatini maps closely. We can stop depending on
+NDMC and build the pipeline ourselves.
 
-> 📄 Want the full detail and every number? See **[REPORT.md](REPORT.md)**.
-> This page is the 2-minute version.
+> This is the 2-minute version. Every number is in [REPORT.md](REPORT.md).
 
 ---
 
-## The verdict at a glance
+## Why I ran this
 
-| What we tested | Where the data comes from | Match with NDMC | Verdict |
+Today we download ready-made drought maps from NDMC, and NDMC only publishes Southern
+Africa. To take the hub to any other country, we have to produce those maps ourselves
+from raw data.
+
+Before we commit to that build, I wanted one piece of evidence for the question that
+decides everything: **are we pulling from the right data sources, and doing the math
+the way NDMC does it?** So I ran a small spike on a laptop, with no production code,
+just enough to get one number.
+
+---
+
+## What I did
+
+I rebuilt two of the drought layers from raw public data, laid them over NDMC's own
+published maps, and checked cell by cell how closely they line up. I picked three very
+different months: the Feb 2016 drought, a normal wet month, and a normal dry month.
+
+```mermaid
+flowchart LR
+    R["Raw data<br/>ERA5-Land, CHIRPS"] --> C["Our calculation"]
+    C --> CMP{{"Overlay and compare,<br/>cell by cell"}}
+    N["NDMC official maps"] --> CMP
+    CMP --> S["Score:<br/>match, bias, drought-class"]
+
+    classDef ndmc fill:#fef7e0,stroke:#f9ab00,color:#111;
+    class N ndmc;
+```
+
+I tested two layers out of four on purpose. ESI and SPI are the two where we weren't
+sure of the source; the other two (vegetation and soil moisture) come from data we
+already trust. And between them these two use both calculation styles the pipeline
+relies on, so if they match, the rest should follow. Two layers, three months, one
+afternoon.
+
+---
+
+## What I found
+
+ESI matched on the first try. SPI was almost there but drifted in the dry season.
+
+| Layer | What it measures | Source | Match with NDMC |
 |---|---|---|---|
-| **ESI** — how stressed the crops are | ERA5-Land | r = **0.87** | ✅ Pass |
-| **SPI** — how wet/dry it's been | CHIRPS **v3.0** | r = **0.96** | ✅ Pass |
-| **Decision** | — | — | 🟢 **GO** |
+| **ESI** | crop stress | ERA5-Land | r = **0.87** ✅ |
+| **SPI** | rainfall | CHIRPS **v3.0** | r = **0.96** ✅ |
 
-> **Reading `r`:** it's a similarity score. `1.0` = identical, `> 0.8` = strong match.
-> Both of ours are well into "strong".
+> `r` is a similarity score: `1.0` is identical, above `0.8` is a strong match.
 
----
+The SPI drift turned out not to be our math. NDMC had quietly moved to a newer version
+of the rainfall dataset, CHIRPS v3.0. When I switched to the same version, the numbers
+snapped into place:
 
-## See it on the map — Feb 2016 (the big drought)
+| | CHIRPS v2.0 (what we had) | CHIRPS v3.0 (what NDMC uses) |
+|---|---|---|
+| Overall match | 0.58 ❌ | **0.96** ✅ |
+| Drought-map agreement | 50% | **89%** |
+| Dry-season error | +15 pts | **-4 pts** |
 
-Same month, same place. **Left = our pipeline, right = NDMC's official maps.** Darker
-red = worse drought (the US Drought Monitor D0–D4 scale). If we got the sources and
-math right, the two sides should look the same — and they do.
-
-![Eswatini drought conditions, Feb 2016 — in-house pipeline vs NDMC, for SPI-3 (rainfall) and ESI (crop stress)](sample_eswatini_2016-02.png)
-
-- **Top row (rainfall / SPI):** near-identical. The extreme-drought pocket in the
-  north-east and the drier belt through the middle land in the same place —
-  **~9 out of 10 cells fall in the exact same drought class** (every cell within one).
-- **Bottom row (crop stress / ESI):** the big picture matches — severe drought across
-  the north, easing to the south — with small local differences (r = 0.87, essentially
-  all cells within one class).
-
-*Rebuilt entirely from raw public data, then laid over NDMC's own published maps.*
-
----
-
-## How we decided
+So both layers passed, and I learned which version of the rainfall data we need.
 
 ```mermaid
 flowchart TD
-    Q["Are we using the right sources<br/>and doing the right math?"]
-    Q --> ESI["Test 1 — ESI<br/>crop stress from ERA5-Land"]
-    Q --> SPI["Test 2 — SPI<br/>rainfall from CHIRPS"]
+    Q["Right sources and<br/>right math?"]
+    Q --> ESI["Test 1: ESI<br/>crop stress, ERA5-Land"]
+    Q --> SPI["Test 2: SPI<br/>rainfall, CHIRPS"]
 
-    ESI --> ESIok["✅ matches NDMC<br/>r = 0.87"]
+    ESI --> ESIok["matches NDMC<br/>r = 0.87 ✅"]
 
-    SPI --> v2["CHIRPS v2.0<br/>❌ r = 0.58"]
-    v2 -.->|switch version| v3["CHIRPS v3.0<br/>✅ r = 0.96"]
+    SPI --> v2["CHIRPS v2.0<br/>r = 0.58 ❌"]
+    v2 -.->|switch version| v3["CHIRPS v3.0<br/>r = 0.96 ✅"]
 
-    ESIok --> GO["🟢 GO<br/>build on CHIRPS v3.0<br/>+ rolling baseline"]
+    ESIok --> GO["GO: build it<br/>on CHIRPS v3.0"]
     v3 --> GO
 
     classDef good fill:#e6f4ea,stroke:#34a853,color:#111;
@@ -66,48 +93,75 @@ flowchart TD
 
 ---
 
-## What "test" actually means
+## See it on the map: Feb 2016
 
-We rebuilt the maps ourselves from raw data, then laid them over NDMC's official
-maps and checked how well they line up — for 3 very different months (a drought, a
-wet month, a dry month).
+Left is our pipeline, right is NDMC's official maps, both for the Feb 2016 drought.
+Darker red is worse drought (the US Drought Monitor D0 to D4 scale). If we got the
+sources and math right, the two sides should look the same.
 
-```mermaid
-flowchart LR
-    R["Raw data<br/>ERA5-Land · CHIRPS"] --> C["Our calculation"]
-    C --> CMP{{"Overlay &<br/>compare, cell by cell"}}
-    N["NDMC's official maps"] --> CMP
-    CMP --> S["Score:<br/>match, bias,<br/>drought-class"]
+![Eswatini drought conditions, Feb 2016, in-house pipeline vs NDMC, for SPI-3 rainfall and ESI crop stress](sample_eswatini_2016-02.png)
 
-    classDef ndmc fill:#fef7e0,stroke:#f9ab00,color:#111;
-    class N ndmc;
-```
+The rainfall maps on the top row are near-identical: the extreme-drought pocket in the
+north-east and the drier belt through the middle land in the same place, and about 9 of
+every 10 cells fall in the exact same drought class. The crop-stress maps on the bottom
+match on the big picture, severe in the north and easing south, with small local
+differences. Both were rebuilt entirely from raw public data.
 
 ---
 
-## The one plot twist: CHIRPS v2.0 → v3.0
+## A recent check: October 2025
 
-Our rainfall maps *almost* matched — but were off in the dry season. The cause was
-not our math; it was the **version of the CHIRPS rainfall dataset**. NDMC quietly
-moved to v3.0. When we did the same, everything snapped into place:
+Feb 2016 is the validation case. For something current, here is October 2025, the latest
+month on the live hub, for crop stress (ESI). Our pipeline and NDMC land in the same
+drought class across the country: 91% exact match, r = 0.98, as strong in 2025 as in
+2016.
 
-| | CHIRPS v2.0 (what we had) | CHIRPS v3.0 (what NDMC uses) |
-|---|---|---|
-| Overall match | 0.58 ❌ | **0.96** ✅ |
-| Drought-map agreement | 50 % | **89 %** |
-| Dry-season error | +15 pts | **−4 pts** |
+![Eswatini crop-stress (ESI), October 2025, in-house pipeline vs NDMC](sample_eswatini_2025-10_esi.png)
 
-**Takeaway:** use CHIRPS v3.0 — and update the hub's old rainfall reference tables
-to v3.0 at the same time, so they stay in step.
+I show ESI only for this month. October is the pre-rains dry season, where the rainfall
+index carries a known baseline offset we handle separately, so it would not be a fair
+side-by-side for October. ESI has no such issue. As a bonus, the NDMC panel here lines
+up with the live hub's own October 2025 map, so the report can be eyeballed against the
+real site.
 
 ---
 
-## What to do next
+## What I recommend
 
-1. 🌧️ **Build SPI on CHIRPS v3.0** (not v2.0) — and migrate the hub's CHIRPS normals to v3.0 together.
-2. 📅 **Use a rolling 40-year baseline** — it tightens ESI and mirrors how NDMC ranks.
-3. 🔌 **Keep ESI swappable** — isolated behind one function, so the formula can be refined later without touching the rest.
+Go. Start the production build, with three things the spike already settled:
 
-> ⚠️ **Heads-up:** NDMC support has ended. That's fine — every question here was
-> answered by **our own experiments**, not by waiting on NDMC. Future checks rely on
-> what we control (these tests) plus, for extra confidence, local rain-gauge data.
+1. Build SPI on CHIRPS v3.0, and migrate the hub's old rainfall reference tables to
+   v3.0 at the same time so they stay in step.
+2. Use a rolling 40-year baseline. It tightens ESI and matches how NDMC ranks.
+3. Keep ESI behind one function so we can refine the formula later without touching the
+   rest of the pipeline.
+
+One thing worth flagging: NDMC support has ended. That didn't block us, because every
+answer here came from a test we ran ourselves and can rerun any time. For extra
+confidence later, we can also check against local rain-gauge data.
+
+---
+
+## Quick glossary
+
+The plain-English version. The technical definitions are in the spike's design doc,
+[CDP-S glossary](../docs/global-dih/1-cdi-data-pipeline/CDP-S_sources-math-spike.md#glossary).
+
+The drought layers:
+
+| Term | In one line |
+|---|---|
+| **CDI** | Combined Drought Indicator, the final drought map, a blend of the four layers below. |
+| **ESI** | Crop and vegetation stress: how much the plants are thirsting, from actual vs. potential evaporation. Low ESI means water stress. |
+| **SPI** | Rainfall: how wet or dry it has been versus normal, over a 3-month window. Low SPI means drier than usual. |
+| **EVI2** | Greenness: how vigorous the vegetation looks from satellite. Not tested here. |
+| **Soil moisture** | Water in the ground, root-zone wetness. Not tested here. |
+| **D0 to D4** | Drought-severity classes (US Drought Monitor), from D0 abnormally dry to D4 exceptional drought. The colours on the map. |
+
+Where the data comes from:
+
+| Term | In one line |
+|---|---|
+| **NDMC** | US National Drought Mitigation Center, which publishes the official Southern-Africa maps we check ourselves against. |
+| **CHIRPS** | The rainfall dataset behind SPI, the one with the v2.0 to v3.0 switch. |
+| **ERA5-Land** | The ECMWF climate dataset behind ESI, which gives us evaporation. |

@@ -59,6 +59,31 @@ ESI at r = 0.79–0.94. A **rolling baseline** pulls every bias toward zero (202
 part of the 2022 offset was the baseline window and that the production rolling-window
 design (EPIC-2 D-3) is the right default. **The sources and ESI math are right.**
 
+## A recent out-of-sample check — October 2025 ESI
+
+After the three validation months, ESI was re-run on a current month *outside* the
+validation set: **October 2025**, the latest month published on the live Eswatini hub.
+Same method (ERA5-Land `e`/`pev`, rolling 40-yr baseline), reference read straight from
+NDMC's `era5_esi_1mn`.
+
+| ESI (rolling) | r | bias | same-class | within-1-class |
+|---|---|---|---|---|
+| 2025-10 | **0.984** | −0.72 pp | **90.9 %** | 100 % |
+
+![Eswatini crop-stress (ESI), October 2025, in-house vs NDMC](sample_eswatini_2025-10_esi.png)
+
+This is the strongest ESI agreement of any month tested, and it holds on recent,
+*out-of-baseline* data (post-2021), so the ESI result is not an artifact of the
+2016/2022 sample. The NDMC panel for this month also matches the live hub's own
+published October 2025 map, giving an independent eyeball check.
+
+**SPI is deliberately omitted for this month.** October is the pre-rains dry season,
+where SPI-3 over near-zero totals carries a large fixed-vs-rolling baseline offset
+(+19.6 pp same-sign here; r still 0.90, but same-class collapses to 18 %, OQ-3). That is
+the known, non-fatal dry-season effect, not a sources-or-math error — but it makes a
+side-by-side SPI map for October misleading, so the spot-check stays ESI-only. The
+validated SPI result is the wet-season drought month (2016-02) below.
+
 ## SPI — the CHIRPS v2.0 vs v3.0 A/B (the decisive result)
 
 | SPI (rolling baseline) | r | bias | same-class | within-1-class |
@@ -136,14 +161,18 @@ SPI, and the single calibration question (CHIRPS version) is answered.
 cd spike && .venv/bin/python spike_compare.py --selftest        # offline math checks
 .venv/bin/python spike_compare.py --params esi,spi --baseline rolling          # ESI + SPI (v2.0)
 .venv/bin/python spike_compare.py --params spi --chirps v3.0 --baseline fixed  # SPI A/B on v3.0
-.venv/bin/python plot_sample.py                                 # side-by-side drought map (offline)
+.venv/bin/python spike_compare.py --params esi,spi --months 2025-10 --baseline rolling --chirps v3.0  # Oct-2025 spot-check
+.venv/bin/python plot_sample.py                                 # Feb-2016 side-by-side drought map (offline)
+.venv/bin/python plot_sample.py --month 2025-10 --params esi --out sample_eswatini_2025-10_esi.png  # Oct-2025 ESI spot-check
 ```
 
 Raw subsets (CHIRPS windows per version, one CDS NetCDF, 6 NDMC tifs) are cached under
 `scratch/`, so re-runs are fast and deterministic. Full metrics:
 `scratch/results_<baseline>[_v30].json`.
 
-**Sample map:** [`sample_eswatini_2016-02.png`](sample_eswatini_2016-02.png) — the Feb-2016
-drought, in-house vs NDMC, for SPI and ESI (rendered by `plot_sample.py`, which needs
-`matplotlib`; everything else it reads is already cached). A plain-language, visual
-version of this whole report is in [`SUMMARY.md`](SUMMARY.md).
+**Sample maps:** [`sample_eswatini_2016-02.png`](sample_eswatini_2016-02.png) — the Feb-2016
+drought, in-house vs NDMC, for SPI and ESI (the validation hero); and
+[`sample_eswatini_2025-10_esi.png`](sample_eswatini_2025-10_esi.png) — the recent Oct-2025
+ESI spot-check. Both rendered by `plot_sample.py` (needs `matplotlib`; everything else it
+reads is already cached). A plain-language, visual version of this whole report is in
+[`SUMMARY.md`](SUMMARY.md).
