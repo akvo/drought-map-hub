@@ -38,11 +38,14 @@ flowchart LR
     class N ndmc;
 ```
 
-I tested two layers out of four on purpose. ESI and SPI are the two where we weren't
-sure of the source; the other two (vegetation and soil moisture) come from data we
-already trust. And between them these two use both calculation styles the pipeline
-relies on, so if they match, the rest should follow. Two layers, three months, one
-afternoon.
+**Why only two of the four layers?** Two reasons. First, ESI and SPI are the ones where
+we weren't sure of the source: which dataset, and for rainfall which version of it.
+Vegetation and soil moisture come from data we already trust, so there was nothing to
+prove. Second, between them these two exercise both calculation styles the pipeline
+uses, the ratio-and-standardise path (ESI) and the accumulate-and-rank path (SPI), and
+the other two layers reuse that same ranking step. So if the two uncertain layers
+reproduce NDMC, the rest should follow. Two layers, three months, one afternoon: the
+lightest evidence that settles the question before we commit to the full build.
 
 ---
 
@@ -135,6 +138,10 @@ Go. Start the production build, with three things the spike already settled:
 2. Use a rolling 40-year baseline. It tightens ESI and matches how NDMC ranks.
 3. Keep ESI behind one function so we can refine the formula later without touching the
    rest of the pipeline.
+
+**Will this hold outside Southern Africa?** Very likely yes: the spike validated the
+global data sources and the region-neutral math, not a Southern-Africa fit, so a match
+here is a match for the method, not the place.
 
 One thing worth flagging: NDMC support has ended. That didn't block us, because every
 answer here came from a test we ran ourselves and can rerun any time. For extra

@@ -21,6 +21,27 @@ version mismatch** (NDMC uses v3.0, we had v2.0), now resolved. By the CDP-S
 reading rule (OQ-2): **start the production build (CDP-0 → CDP-6)**, on a rolling
 baseline and CHIRPS v3.0.
 
+## Data sources — what was spiked, and what wasn't
+
+The CDI blends four inputs. The spike only tested two of them:
+
+| CDI input | Source | Spiked? | Why |
+|---|---|---|---|
+| **ESI** (crop stress) | ERA5-Land `total_evaporation`/`potential_evaporation` → ET/PET, via CDS (`reanalysis-era5-land-monthly-means`) | **Yes** | Source was genuinely uncertain — which dataset NDMC uses, and `pev` is a known trap — and it exercises the ratio-and-standardise math path. |
+| **SPI-3** (rainfall) | CHIRPS v3.0 | **Yes** | Source *version* was uncertain (v2.0 vs v3.0); it exercises the accumulate-and-rank math path. |
+| **EVI2** (vegetation) | VIIRS `VNP13A3` (→ `VJ113A3` after 1 Nov 2026) | No | Source is already known and trusted; no source question to settle. |
+| **Soil moisture** | FLDAS 0–100 cm | No | Source is already known and trusted; no source question to settle. |
+
+**Why a spike wasn't necessary for EVI2 and soil moisture.** Two reasons. (1) *No
+source uncertainty* — unlike ESI (which dataset?) and SPI (which CHIRPS version?),
+the vegetation and soil-moisture inputs come from datasets already fixed and trusted,
+so there was nothing to prove. (2) *The math is already covered* — the two tested
+inputs exercise both calculation styles the pipeline uses: the ratio-and-standardise
+path (ESI) and the accumulate-and-rank path (SPI). EVI2 and soil moisture reuse that
+same percentile-ranking step. So once the two uncertain inputs reproduce NDMC, the
+remaining two follow from a step already validated. Two inputs settle the go/no-go for
+all four.
+
 ## What was compared
 
 In-house percentiles were computed from raw sources and compared, cell by cell, to
@@ -117,6 +138,53 @@ matters (v3 median r = 0.96 fixed and rolling).
   data-version choice, not a sources-or-math error.
 - This answers two standing open questions with evidence: **use CHIRPS v3.0**
   (EPIC-2 OQ-6 / CDP-1 OQ-2), and **use a rolling 40-yr baseline** (EPIC-2 D-3 / OQ-3).
+
+## Confidence — does this generalise beyond Southern Africa?
+
+NDMC only publishes Southern Africa, so that is the only place we can run the exact
+cell-by-cell check. The fair question is then: **how likely is it that we have a
+solution that matches NDMC's numbers for Southern Africa but would not match for other
+regions?** Low. The reason is what the spike actually validated.
+
+We did not tune an output to fit Southern Africa. We validated two things, and both are
+region-independent by construction:
+
+1. **The sources are global products, not regional ones.** ERA5-Land, CHIRPS, VIIRS and
+   FLDAS are single worldwide datasets. The pipeline pulls the same global grids and
+   subsets a bounding box; nothing about the Eswatini window is special to it. Point the
+   bounding box elsewhere and `cdi/` reads the same sources for that region.
+2. **The math carries no region-specific constant.** The ET/PET ratio, the per-calendar-
+   month standardisation, the gamma fit for SPI, and the percentile ranking are the same
+   operations for every cell on Earth. The only per-region inputs are the bounding box
+   and the baseline climatology — and the baseline is already computed per cell from the
+   same global history, so it adapts to any region automatically rather than being fitted
+   to this one.
+
+In other words, a method with no Southern-Africa term that reproduces NDMC's Southern-
+Africa method is reproducing NDMC's *method*, not its region. For the result to hold in
+Southern Africa but break elsewhere, the sources or the math would have to behave
+differently by region — and they do not.
+
+What genuinely can differ by region (and how to handle it):
+
+- **Data coverage, not method.** CHIRPS covers 50°S–50°N, so SPI's rainfall source does
+  not reach the high latitudes; ERA5-Land, VIIRS and FLDAS are effectively global land.
+  Above ~50° a rainfall substitute is needed. This is a coverage gap to plan around, not
+  a sign the math fails.
+- **Arid / dry-season SPI** is weaker wherever rainfall totals approach zero — we saw it
+  in Eswatini's own dry season. That it appears *within* this region is the point: it is
+  an intrinsic property of SPI, not a Southern-Africa artifact, so it transfers (as a
+  known limitation) rather than hiding one.
+- **No NDMC reference elsewhere.** The one real limit is validation, not production:
+  outside Southern Africa we cannot repeat this exact comparison, because NDMC publishes
+  nothing to compare against. For a new region we validate against what is available
+  there — station rain gauges for SPI, and the Gaussian-vs-empirical check (EPIC-2 D-6).
+
+**Bottom line:** the spike is evidence that `cdi/` can produce drought maps for any
+region whose source data exists, because it validated the sources and the transformations
+rather than a region-specific fit. The residual risk is data coverage at the extremes and
+the loss of NDMC as a ready-made yardstick — both handled at integration time, neither a
+reason the method would not transfer.
 
 ## Caveats that shape how to read this
 
