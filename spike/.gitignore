@@ -1,0 +1,6 @@
+# CDP-S is a throwaway spike. The script + docs may be kept (gist/branch), but
+# the downloaded rasters and the venv are scratch — never commit them.
+scratch/
+.venv/
+__pycache__/
+*.pyc

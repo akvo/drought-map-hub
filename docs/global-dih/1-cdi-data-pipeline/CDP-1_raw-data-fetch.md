@@ -37,7 +37,7 @@ Goal:
 
 | Source | Access path | Measured |
 |---|---|---|
-| CHIRPS-2.0 monthly | `data.chc.ucsb.edu/products/CHIRPS-2.0/global_monthly/cogs/chirps-v2.0.YYYY.MM.cog` | A windowed `/vsicurl/` read of Eswatini returns 44×44 cells directly (2026-10-12). The 40 −9999 cells are Maputo Bay, which is ocean. No full download is needed. |
+| CHIRPS monthly | **Default is v3.0** (OQ-2, CDP-S): `data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/cogs/chirps-v3.0.YYYY.MM.cog`. The v2.0 COG (`…/CHIRPS/v2.0/global_monthly/cogs/chirps-v2.0.YYYY.MM.cog`) is what the access test below ran on; v3.0 uses the same `/vsicurl/` COG mechanism. | A windowed `/vsicurl/` read of Eswatini returns 44×44 cells directly (measured on v2.0, 2026-10-12). The 40 −9999 cells are Maputo Bay, which is ocean. No full download is needed. |
 | FLDAS Noah global | Earthdata Cloud OPeNDAP, `opendap.earthdata.nasa.gov/collections/C1563089663-GES_DISC/granules/FLDAS_NOAH01_C_GL_M.001:FLDAS_NOAH01_C_GL_M.AYYYYMM.001.nc.dap.nc4?dap4.ce=…` | A 2-variable bbox subset is **45 KB** per month (2026-09-30). The on-prem `hydro1` server returns **410**. |
 | ERA5-Land monthly | CDS `reanalysis-era5-land-monthly-means`, `area=[N,W,S,E]` | The hub already uses `cdsapi` with `ECMWF_API_KEY`. The **ERA5-Land licence is not accepted yet.** |
 | VIIRS EVI2 | LP DAAC Cloud: VNP13A3.002 (Suomi-NPP, **ends 1 Nov 2026**), then VJ113A3.002 (NOAA-20, from 2018) | Earthdata login returned 206 with real HDF5. Eswatini fits in one tile, h20v11, at 27.6 MB per month. |
@@ -212,7 +212,7 @@ PROVIDERS = {
 ## 10. Open Questions
 
 - [ ] **OQ-1**: ERA5 or ERA5-Land? ERA5-Land `pev` is pan evaporation since Nov 2021. **— PENDING: NDMC to confirm ERA5 vs ERA5-Land; working default: ERA5-Land.**
-- [ ] **OQ-2**: CHIRPS-2.0 or 3.0? The hub's normals are on 2.0. **— PENDING: NDMC to confirm the CHIRPS version; working default: CHIRPS-2.0.**
+- [x] **OQ-2**: CHIRPS-2.0 or 3.0? The hub's normals are on 2.0. **— RESOLVED 2026-12-07 (CDP-S A/B, not NDMC): fetch CHIRPS v3.0.** The spike ran in-house SPI as a v2.0-vs-v3.0 A/B against NDMC's published `chirps_spi_3mn`: v3.0 matches, v2.0 does not (rolling baseline; median SPI r **0.58 → 0.96**; drought-month D-class same-class **50% → 89%**; dry-season bias **+14.7 → −4.4 pp**). NDMC's `chirps_spi_3mn` is built on v3.0. Adapter default changes to v3.0; **the hub's CHIRPS normals must move to v3.0 in the same change** (= [EPIC-2 OQ-6](cdi-inhouse-percentiles.md#10-open-questions)). Evidence: [CDP-S](CDP-S_sources-math-spike.md) → [spike REPORT §SPI](../../../spike/REPORT.md).
 - [x] **OQ-3**: Who accepts the ERA5-Land licence on the CDS account behind `ECMWF_API_KEY`? **— RESOLVED 2026-10-12: Iwan accepts the licence now, on the CDS account behind `ECMWF_API_KEY`.**
 - [x] **OQ-4**: Should VIIRS use OPeNDAP subsetting instead of tile download? The research agent saw an OPeNDAP link on the collection, but it is untested. **— RESOLVED 2026-10-12 (default): use tile download; revisit OPeNDAP subsetting in the spike only if tiles prove too heavy.**
 

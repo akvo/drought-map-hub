@@ -5,7 +5,7 @@
 **Task ID**: EPIC-2
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-09-30
-**Status**: Draft. D-1 and D-2 are decided (2026-09-30), so the spike can start.
+**Status**: Spike passed (CDP-S, 2026-12-07 — GO). D-1 and D-2 were decided 2026-09-30; the spike has since run and passed (ESI r 0.87, SPI r 0.96 on CHIRPS v3.0), so the production build (CDP-0 → CDP-6) proceeds.
 **Repo affected**: `drought-map-hub/cdi` (generic hub), after the [CDP-0](CDP-0_port-eswatini-pipeline.md) port of `eswatini-droughtmap-hub-cdi`. Not this repo. The design lives here because it is the prerequisite of the [WS-2 plan](../2-v2-porting/README.md) (EPIC-1).
 **Builds on**: `eswatini-droughtmap-hub-cdi/docs/cdi-scale-fix-requirements.md`, `docs/lst-ndvi-retirement-mail.md`, and the generic hub `akvo/drought-map-hub` (`cdi/`).
 
@@ -347,13 +347,17 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
   - For the Marshall Islands, would partners accept a rainfall-only product?
   - Do station gauges exist that could feed SPI directly?
 
-  **— NDMC answered 2026-10-28:** real challenges for a CDI on small islands — limited data inputs and island size take most remotely-sensed inputs out of play; only bigger islands get a few pixels (NDMC operates globally at ~4 km). Their approach is to produce indicators from viable **station data** and validate against first-order/mesonet stations where available. This confirms D-7: for atolls, publish a station/SPI-based rainfall drought index, not a satellite "combined" index. **Still pending:** Fiji Met Service / RMI Weather Service on station availability and whether partners accept a station/rainfall-only product.
+  **— NDMC answered 2026-10-28** (verbatim):
+
+  > The short answer is there are real challenges to doing a CDI given the limited data inputs and size of the smaller islands, which takes most of the remotely sensed inputs out of play. Some of the bigger island will have a few pixels depending on the input resolution. Globally, we have typically operated at around 4km. What we have done is produces indicators at viable station data and tried to validate with first order or mesonet stations if they have them.
+
+  Reading: this confirms D-7. On small islands most remotely-sensed inputs are not viable (resolution ~4 km vs. sub-km islets); only larger islands get a few pixels. NDMC's own workaround is station-derived indicators validated against first-order/mesonet stations. So for atolls we publish a station/SPI-based rainfall drought index, not a satellite "combined" index. **Still pending:** Fiji Met Service / RMI Weather Service on station availability and whether partners accept a station/rainfall-only product.
 - [x] **OQ-1b**: How long is the ESI timebox before the ESI question goes to NDMC early? Proposed: 3 working days. **— N/A 2026-10-12: superseded; the ESI method question is already in the methodology email, which goes first (D-1), so there is no separate timebox.**
 - [x] **OQ-2 (D-2)**: ~~Confirm the 40-year baseline with EVI2 as the 14-year exception~~. Confirmed on 2026-09-30; this replaces the earlier "from 2012" decision.
 - [x] **OQ-3**: What D-class agreement makes the spike a pass? Proposed: ≥ 80% of admin units in the same class, and none more than one class apart. **— RESOLVED 2026-10-12: adopt the proposed threshold as the working pass criterion; TWG/NDRMA confirm (= CDP-5 OQ-1).**
 - [x] **OQ-4**: Accept the ERA5-Land licence on the CDS account that owns `ECMWF_API_KEY`. **— RESOLVED 2026-10-12: accept the licence now on that CDS account (= CDP-1 OQ-3). DONE & VERIFIED 2026-12-02 (CDP-S): a live `reanalysis-era5-land-monthly-means` subset for Eswatini downloaded successfully (section 1.2).**
 - [x] **OQ-5**: Where does the pipeline run for a second country: the same VM with a second config, or one VM per country? Disk is now small (bbox subsets), so one VM should be enough. **— RESOLVED 2026-10-12: one VM, one config per country.**
-- [ ] **OQ-6**: CHIRPS-2.0 vs CHIRPS-3.0. NDMC mentions "CHIRPS3". The hub is still on 2.0, and switching must move the normals too. **— PENDING: NDMC to confirm the CHIRPS version; working default: stay on CHIRPS-2.0.**
+- [x] **OQ-6**: CHIRPS-2.0 vs CHIRPS-3.0. NDMC mentions "CHIRPS3". The hub is still on 2.0, and switching must move the normals too. **— RESOLVED 2026-12-07 (CDP-S A/B, not NDMC): use CHIRPS v3.0.** The spike ran in-house SPI as a v2.0-vs-v3.0 A/B against NDMC's published `chirps_spi_3mn` over the three Eswatini target months (rolling 40-yr baseline, same window both sides). v3.0 matches NDMC decisively where v2.0 does not: median SPI r **0.58 → 0.96**, drought-month (2016-02) D-class same-class **50% → 89%**, dry-season (2022-07) bias **+14.7 → −4.4 pp**. The whole residual SPI gap was a CHIRPS-version mismatch, not a sources-or-math error — NDMC's `chirps_spi_3mn` is built on v3.0. **The switch must move the hub's CHIRPS normals to v3.0 in the same change** (carried into [CDP-1 OQ-2](CDP-1_raw-data-fetch.md#10-open-questions) / CDP-3). Evidence: [CDP-S](CDP-S_sources-math-spike.md) → [spike REPORT §SPI](../../../spike/REPORT.md).
 
 ---
 

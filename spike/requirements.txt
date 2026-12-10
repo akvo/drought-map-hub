@@ -1,0 +1,11 @@
+# CDP-S sources + math spike — throwaway deps (laptop venv, not cdi/).
+# cdsapi matches the hub (cdi has cdsapi==0.7.7); the rest are latest wheels
+# that build on Python 3.13. Pinned loosely on purpose: this is scratch.
+numpy>=1.26
+scipy>=1.11
+rasterio>=1.3.10
+xarray>=2024.1
+netCDF4>=1.6
+cdsapi>=0.7.4
+requests>=2.31
+matplotlib>=3.8     # plot_sample.py only (the side-by-side drought map)
