@@ -157,6 +157,23 @@ PROVIDERS = {
 - VNP13A3 stops on 1 Nov 2026.
 - The EVI2 baseline (2012 →) must splice onto VJ113A3. Without the 2018–2026 overlap there is no way to measure a sensor bias.
 
+### D-5: Fetch is a Python tool invoked by a thin shell job, not a pure shell script
+**Options**:
+1. A pure shell script, like `job_01_check-dataset.sh` does for NDMC mode.
+2. A Python CLI (`cdi-scripts/fetch_raw.py`) called by a thin shell wrapper (`background-jobs/job_02_fetch-raw.sh`), the way `job_03_run_cdi.sh` calls `STEP_0000`.
+
+**Decision**: 2. The shell job orchestrates (activate env → run the tool); the fetch itself is Python.
+
+**Rationale**:
+- `job_01` is pure shell only because NDMC serving is a dumb HTTP download of ready-made `.tif`s. In-house fetch is not dumb: **3 of 4 providers need Python/GDAL libraries** — `cdsapi` for CDS ERA5-Land (the hub already pins `cdsapi==0.7.7`; there is no clean shell equivalent for its queue/poll/retrieve), a windowed `/vsicurl/` COG read for CHIRPS, a DAP4 index-range constraint for FLDAS, and HDF5 layer extraction for VIIRS. A shell version would be curl + `gdal_translate` glue reimplementing what `cdsapi` and `rasterio` already do — and CDP-S already wrote and proved the CHIRPS + ERA5-Land fetch in Python.
+- **Security (= D-2).** Generation 1 fetched in shell with `wget --user --password`, leaking the Earthdata password on the command line (visible in `ps`). The move to Python + a mode-600 netrc was the fix. A shell fetch reopens that.
+- **File organisation.** This keeps every shell script in `background-jobs/` and every Python file in `cdi-scripts/`, matching the existing `job_03_run_cdi.sh → STEP_0000` split (shell orchestrates, Python computes).
+
+**Impact**:
+- New shell wrapper `background-jobs/job_02_fetch-raw.sh` (the `job_02` slot is currently free: `job_01`, `job_03`, `job_04`, `job_05` exist). It activates the Python env and runs `fetch_raw.py`, exactly like `job_03_run_cdi.sh`.
+- `job.sh` calls `job_02_fetch-raw.sh` only in `inhouse` mode (CDP-6), in place of the NDMC `job_01` download.
+- Note for naming: `fetch_raw.py` is **not** a `STEP_NNNN` script — those are the no-argument, network-free compute steps that `STEP_0000` runs inline (the CDP-3 derivations). Fetch is the acquisition layer (the in-house replacement for `job_01`).
+
 ---
 
 ## Implementation steps
@@ -187,7 +204,7 @@ PROVIDERS = {
 - [ ] `cdsapi` is added to `cdi-scripts/requirements.txt`. No other new dependency is needed.
 
 ### Seeder/CLI Compatibility
-- [ ] New CLI: `fetch_raw.py`. `job.sh` calls it only in `inhouse` mode (CDP-6).
+- [ ] New CLI: `fetch_raw.py` (Python, in `cdi-scripts/`), invoked by a thin shell wrapper `background-jobs/job_02_fetch-raw.sh` (D-5). `job.sh` calls `job_02_fetch-raw.sh` only in `inhouse` mode (CDP-6).
 
 ---
 
