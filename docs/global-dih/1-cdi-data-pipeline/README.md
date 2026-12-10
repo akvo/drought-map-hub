@@ -8,7 +8,7 @@
 **Hub-side counterpart**: [EPIC-1 — Multi-country deployment](../2-v2-porting/README.md) · sibling workstream index [2 — Port V2 improvements](../2-v2-porting/README.md)
 **Executed in**: **`akvo/drought-map-hub`** (the generic, multi-country DIH), folder `cdi/`. It is not executed in the Eswatini repos.
 **Source of the current pipeline code**: `akvo/eswatini-droughtmap-hub-cdi` `main @ e3651e9`, ported first by [CDP-0](CDP-0_port-eswatini-pipeline.md).
-**Status**: Planning. We are waiting for NDMC's answers on method (methodology email + follow-up).
+**Status**: Build. The CDP-S spike **passed (2026-12-07, GO)** — sources, math and baseline confirmed on Eswatini (ESI r 0.87, SPI r 0.96 on CHIRPS v3.0). The production build (CDP-0 → CDP-6) proceeds on working defaults; NDMC's method replies only refine, never block (D-1).
 
 > **Path convention**: new files in CDP-1 … CDP-6 are written with their post-port paths (`cdi/src/cdi-scripts/…`, `cdi/src/background-jobs/…`). References to *existing* code with line numbers point at the eswatini source until CDP-0 lands.
 
@@ -51,6 +51,21 @@ flowchart LR
 ```
 
 **Lightest first — before committing to the build:** [CDP-S](CDP-S_sources-math-spike.md) is a throwaway laptop spike (Eswatini, ESI first, a few months) that gives the one number proving we use the right sources and the right math — in-house vs NDMC. It is EPIC-2 section 11's *Spike* rows done as a genuine throwaway, not CDP-0…6. CDP-0 → CDP-6 are the production build that follows only if it passes.
+
+**— CDP-S PASSED 2026-12-07 (GO).** In-house ESI reproduces NDMC at median r 0.87 and SPI at r 0.96 on CHIRPS v3.0 (report: [`spike/REPORT.md`](../../../spike/REPORT.md), 2-min version [`spike/SUMMARY.md`](../../../spike/SUMMARY.md)). The spike code in `spike/` stays throwaway; what follows is lifting each thing it proved into the production pipeline.
+
+### From spike to production code — which subtask carries each proven piece
+
+The spike settled sources, math, and baseline on a laptop. CDP-0 → CDP-5 move those findings into `cdi/` as real pipeline code; CDP-6 then wires the result into the hub. CDP-0 is the prerequisite port (it carries no spike code, but the ported pipeline is where CDP-1…CDP-5 land).
+
+| Spike piece (throwaway, in `spike/`) | What it proved | Productionised by |
+|---|---|---|
+| — (no spike code) | the existing NDMC-path pipeline must exist in the generic hub first | **[CDP-0](CDP-0_port-eswatini-pipeline.md)** — port Eswatini pipeline into `cdi/` (prerequisite) |
+| `fetch_era5land` (CDS ERA5-Land `e`/`pev`), `read_chirps_window` (CHIRPS **v3.0** `/vsicurl`) | right **sources** and that they are reachable | **[CDP-1](CDP-1_raw-data-fetch.md)** — CHIRPS/FLDAS/ERA5-Land/VIIRS adapters |
+| Eswatini bbox + 0.05° windowed read | grid alignment to NDMC pixel centres | **[CDP-2](CDP-2_grid-bounds-regrid.md)** — 0.05° grid, bounds snap, regrid |
+| `inhouse_spi` (gamma SPI-3), `inhouse_esi` (ET/PET ratio, ±3σ, Φ) | right **math** for both calculation styles | **[CDP-3](CDP-3_index-derivation.md)** — SPI/SM/EVI2/ESI derivation |
+| rolling 40-yr baseline + Gaussian Φ(z) percentiles | right **baseline + percentile method** | **[CDP-4](CDP-4_baseline-percentile-engine.md)** — frozen baselines + percentile engine |
+| `compare()` + `read_ndmc` cell-by-cell metrics (r, bias, D-class) | the **validation harness** that produced the GO | **[CDP-5](CDP-5_eswatini-validation.md)** — self-validation against NDMC's **published** files (cell/Inkhundla/D-class); the PASS is the go/no-go |
 
 **Before the build:** CDP-0. The owner must first commit or stash the uncommitted local work in `drought-map-hub`: the Kenya config, `country.topojson`, `CDIMap.js`, and the others listed in CDP-0 section 1.
 

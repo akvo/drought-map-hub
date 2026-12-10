@@ -37,7 +37,7 @@ Goal:
 
 | Source | Access path | Measured |
 |---|---|---|
-| CHIRPS-2.0 monthly | `data.chc.ucsb.edu/products/CHIRPS-2.0/global_monthly/cogs/chirps-v2.0.YYYY.MM.cog` | A windowed `/vsicurl/` read of Eswatini returns 44×44 cells directly (2026-10-12). The 40 −9999 cells are Maputo Bay, which is ocean. No full download is needed. |
+| CHIRPS monthly | **Default is v3.0** (OQ-2, CDP-S): `data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/cogs/chirps-v3.0.YYYY.MM.cog`. The v2.0 COG (`…/CHIRPS/v2.0/global_monthly/cogs/chirps-v2.0.YYYY.MM.cog`) is what the access test below ran on; v3.0 uses the same `/vsicurl/` COG mechanism. | A windowed `/vsicurl/` read of Eswatini returns 44×44 cells directly (measured on v2.0, 2026-10-12). The 40 −9999 cells are Maputo Bay, which is ocean. No full download is needed. |
 | FLDAS Noah global | Earthdata Cloud OPeNDAP, `opendap.earthdata.nasa.gov/collections/C1563089663-GES_DISC/granules/FLDAS_NOAH01_C_GL_M.001:FLDAS_NOAH01_C_GL_M.AYYYYMM.001.nc.dap.nc4?dap4.ce=…` | A 2-variable bbox subset is **45 KB** per month (2026-09-30). The on-prem `hydro1` server returns **410**. |
 | ERA5-Land monthly | CDS `reanalysis-era5-land-monthly-means`, `area=[N,W,S,E]` | The hub already uses `cdsapi` with `ECMWF_API_KEY`. The **ERA5-Land licence is not accepted yet.** |
 | VIIRS EVI2 | LP DAAC Cloud: VNP13A3.002 (Suomi-NPP, **ends 1 Nov 2026**), then VJ113A3.002 (NOAA-20, from 2018) | Earthdata login returned 206 with real HDF5. Eswatini fits in one tile, h20v11, at 27.6 MB per month. |

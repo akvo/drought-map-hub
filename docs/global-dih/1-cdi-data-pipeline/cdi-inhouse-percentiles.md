@@ -5,7 +5,7 @@
 **Task ID**: EPIC-2
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-09-30
-**Status**: Draft. D-1 and D-2 are decided (2026-09-30), so the spike can start.
+**Status**: Spike passed (CDP-S, 2026-12-07 — GO). D-1 and D-2 were decided 2026-09-30; the spike has since run and passed (ESI r 0.87, SPI r 0.96 on CHIRPS v3.0), so the production build (CDP-0 → CDP-6) proceeds.
 **Repo affected**: `drought-map-hub/cdi` (generic hub), after the [CDP-0](CDP-0_port-eswatini-pipeline.md) port of `eswatini-droughtmap-hub-cdi`. Not this repo. The design lives here because it is the prerequisite of the [WS-2 plan](../2-v2-porting/README.md) (EPIC-1).
 **Builds on**: `eswatini-droughtmap-hub-cdi/docs/cdi-scale-fix-requirements.md`, `docs/lst-ndvi-retirement-mail.md`, and the generic hub `akvo/drought-map-hub` (`cdi/`).
 
