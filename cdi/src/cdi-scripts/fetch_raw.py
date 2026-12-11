@@ -9,7 +9,8 @@ background-jobs/job_01_fetch-raw.sh, the pipeline's sole acquisition step (D-5).
     python fetch_raw.py --param spi --from 1986-01 --to 2026-09
     python fetch_raw.py --param all --from 2012-01 --to 2026-10 [--force] [--dry-run]
 
-exit 0 = every requested month is present; exit 1 = one or more months failed.
+exit 0 = every requested month is present or not-yet-published (skipped);
+exit 1 = one or more months failed for a real reason (network/auth/corrupt).
 Design: docs/global-dih/1-cdi-data-pipeline/CDP-1_raw-data-fetch.md
 """
 from __future__ import annotations
@@ -25,6 +26,7 @@ from libs.config_reader import ConfigParser
 from libs.fetch_sources import (
     PARAM_PROVIDER,
     PROVIDERS,
+    SourceNotAvailable,
     bounds_from_config,
     fetch_era5land_year,
     missing_months,
@@ -57,8 +59,8 @@ def _retry(call):
     for attempt in range(RETRIES):
         try:
             return call()
-        except SystemExit:
-            raise
+        except (SystemExit, SourceNotAvailable):
+            raise  # fatal / not-yet-published: no point retrying
         except Exception:  # noqa: BLE001 — transient network/server errors
             if attempt == RETRIES - 1:
                 raise
@@ -83,11 +85,13 @@ def _run_per_month(param, todo) -> list:
     failures = []
     for y, m in todo:
         for out, sensor in _targets(param, y, m):
+            label = f"{y}-{m:02d}" + (f"_{sensor}" if sensor else "")
             try:
                 _retry(lambda: fn(y, m, BOUNDS, out, sensor=sensor))
                 print(f"  {out.name}")
+            except SourceNotAvailable as exc:  # not published yet — skip, not fail
+                print(f"  SKIP {param} {label}: {str(exc)[:200]}")
             except Exception as exc:  # noqa: BLE001 — record, keep going
-                label = f"{y}-{m:02d}" + (f"_{sensor}" if sensor else "")
                 print(f"  FAILED {param} {label}: {str(exc)[:200]}",
                       file=sys.stderr)
                 failures.append(label)

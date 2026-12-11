@@ -189,7 +189,7 @@ def test_cmr_latest_granule_raises_when_no_granule(monkeypatch):
     import requests
     monkeypatch.setattr(requests, "get",
                         lambda *a, **k: _Resp(json_data={"feed": {"entry": []}}))
-    with pytest.raises(RuntimeError):
+    with pytest.raises(fs.SourceNotAvailable):
         fs._cmr_latest_granule("VNP13A3", 2020, 6, ESWATINI)
 
 
@@ -283,4 +283,19 @@ def test_run_esi_batches_one_request_per_year(monkeypatch):
     failures = fr._run_esi(todo)
 
     assert calls == [(2024, [11, 12]), (2025, [1, 2])]
+    assert failures == []
+
+
+def test_run_per_month_skips_not_available(monkeypatch):
+    # A not-yet-published month is a warned skip, not a failure (exit 0).
+    import fetch_raw as fr
+
+    def not_published(y, m, bounds, out, sensor=None):
+        raise fs.SourceNotAvailable("nope")
+
+    monkeypatch.setitem(fr.PROVIDERS, "chirps", not_published)
+    monkeypatch.setattr(fr, "BOUNDS", None, raising=False)
+    monkeypatch.setattr(fr, "REGION", "x", raising=False)
+
+    failures = fr._run_per_month("spi", [(2026, 11), (2026, 12)])
     assert failures == []

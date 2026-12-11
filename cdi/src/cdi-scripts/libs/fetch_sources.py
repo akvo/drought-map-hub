@@ -240,6 +240,12 @@ def write_grid_nc(out: Path, data: dict, lat, lon, attrs: dict) -> Path:
 # Provider adapters. Signature: (year, month, bounds, out, sensor=None) -> Path
 # ---------------------------------------------------------------------------
 
+class SourceNotAvailable(Exception):
+    """The provider has no data for the requested month yet — a trailing-edge
+    404 / empty search, not a transient or fatal error. fetch_raw treats it as
+    a warned skip rather than a failure (the newest month is simply unpublished)."""
+
+
 def fetch_chirps(year: int, month: int, bounds: Bounds, out: Path,
                  sensor=None) -> Path:
     """CHIRPS precip, windowed /vsicurl COG read (ported from the spike's
@@ -271,7 +277,11 @@ def fetch_chirps(year: int, month: int, bounds: Bounds, out: Path,
                 arr = src.read(1, window=win).astype("float64")
                 win_t = src.window_transform(win)
             break
-        except RasterioIOError:
+        except RasterioIOError as exc:
+            if "does not exist" in str(exc):  # COG not published yet (404)
+                raise SourceNotAvailable(
+                    f"CHIRPS has no {version} COG for {year}-{month:02d} yet"
+                ) from exc
             if attempt == 2:
                 raise
             time.sleep(2 * (attempt + 1))  # ponytail: linear backoff, 3-try fetch
@@ -583,8 +593,8 @@ def _cmr_latest_granule(short_name: str, year: int, month: int,
     resp.raise_for_status()
     entries = resp.json().get("feed", {}).get("entry", [])
     if not entries:
-        raise RuntimeError(f"CMR found no {short_name} granule for "
-                           f"{year}-{month:02d}")
+        raise SourceNotAvailable(f"CMR found no {short_name} granule for "
+                                 f"{year}-{month:02d}")
     for link in entries[0].get("links", []):
         href = link.get("href", "")
         if href.endswith(".h5"):
