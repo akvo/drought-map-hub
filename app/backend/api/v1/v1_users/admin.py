@@ -33,6 +33,7 @@ class SystemUserAdmin(UserAdmin):
                 )
             },
         ),
+        ("Organization", {"fields": ("organization",)}),
     )
     add_fieldsets = (
         (
@@ -45,7 +46,7 @@ class SystemUserAdmin(UserAdmin):
                     "password1",
                     "password2",
                     "role",
-                    "technical_working_group",
+                    "organization",
                 ),
             },
         ),
