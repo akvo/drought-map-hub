@@ -22,6 +22,12 @@ from datetime import datetime
 
 import requests
 
+# Dual import: run both as a script (no package context) and imported in tests.
+try:
+    from .admin_values import ADMIN_VALUES_PATH, load_admin_values
+except ImportError:  # pragma: no cover
+    from admin_values import ADMIN_VALUES_PATH, load_admin_values
+
 geonode_url = os.getenv("GEONODE_URL")
 username = os.getenv("GEONODE_USERNAME")
 password = os.getenv("GEONODE_PASSWORD")
@@ -91,6 +97,20 @@ def fetch_resources(category, page):
     return response.json()
 
 
+_admin_values_cache = None
+
+
+def admin_values():
+    """Lazily load the per-administration values the upload job wrote.
+
+    Cached: the sidecar is read once per run and keyed by str(geonode_id).
+    """
+    global _admin_values_cache
+    if _admin_values_cache is None:
+        _admin_values_cache = load_admin_values(ADMIN_VALUES_PATH)
+    return _admin_values_cache
+
+
 def build_payload(resource, category):
     """Map a GeoNode resource onto the hub push payload, or None if unusable."""
     geonode_id = resource.get("pk")
@@ -114,6 +134,12 @@ def build_payload(resource, category):
         value = resource.get(source)
         if value:
             payload[field] = value
+    # The pipeline-reduced per-admin values, if this raster was uploaded this
+    # run. Present -> the hub builds the publication without downloading the
+    # raster back from GeoNode; absent -> metadata-only push (hub falls back).
+    values = admin_values().get(str(geonode_id))
+    if values is not None:
+        payload["values"] = values
     return payload
 
 

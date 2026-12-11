@@ -4,6 +4,24 @@ import time
 import contextlib
 import requests
 
+# Dual import: this file is run both as a script (python
+# upload_to_geonode/upload_to_geonode_job.py, no package context) and imported
+# as a package in the tests.
+try:
+    from .admin_values import (
+        ADMIN_VALUES_PATH,
+        TOPOJSON_PATH,
+        reduce_raster_to_admin_values,
+        save_admin_values,
+    )
+except ImportError:  # pragma: no cover
+    from admin_values import (
+        ADMIN_VALUES_PATH,
+        TOPOJSON_PATH,
+        reduce_raster_to_admin_values,
+        save_admin_values,
+    )
+
 geonode_url = os.getenv("GEONODE_URL")
 username = os.getenv("GEONODE_USERNAME")
 password = os.getenv("GEONODE_PASSWORD")
@@ -200,12 +218,17 @@ def tracking_upload_progress(
         timeout: Maximum seconds to wait for the import to finish.
         interval: Seconds to sleep between polls.
 
+    Returns:
+        The GeoNode resource id of the imported dataset, or None if the import
+        produced no resource. The upload path uses it to key the reduced
+        per-administration values it pushes to the hub.
+
     Raises:
         RuntimeError: When GeoNode reports the import as failed.
         TimeoutError: When the import does not finish within `timeout`.
     """
     if not execution_id:
-        return
+        return None
     api_url = f"{geonode_url}/api/v2/executionrequest/{execution_id}"
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -238,7 +261,8 @@ def tracking_upload_progress(
                         "date": date_created,
                     },
                 )
-            return
+                return resources[0]["id"]
+            return None
 
         time.sleep(interval)
 
@@ -278,7 +302,33 @@ def order_retries_first(dataset_files: list, failed: set) -> list:
     return retries + remaining
 
 
-def process_batch(batch, categories, failed=None, consecutive_failures=0):
+def record_admin_values(dataset_file, geonode_id, values_by_id):
+    """Reduce one raster to per-admin values, keyed by its GeoNode id.
+
+    Best-effort: a missing boundaries file or an unreadable raster is logged
+    and skipped, never fatal - the upload itself already succeeded, and a
+    metadata-only push still lets the hub fall back to its own reduction.
+    """
+    if values_by_id is None or not geonode_id:
+        return
+    if not os.path.exists(TOPOJSON_PATH):
+        print(
+            f"No boundaries at {TOPOJSON_PATH}; skipping per-admin values for "
+            f"{os.path.basename(dataset_file)}. Provision country.topojson "
+            "into the cdi config to push values."
+        )
+        return
+    try:
+        values_by_id[str(geonode_id)] = reduce_raster_to_admin_values(
+            dataset_file, TOPOJSON_PATH
+        )
+    except Exception as e:
+        print(f"Could not reduce {dataset_file} to admin values: {e}")
+
+
+def process_batch(
+    batch, categories, failed=None, consecutive_failures=0, values_by_id=None
+):
     """Upload a batch of dataset files.
 
     Args:
@@ -286,6 +336,9 @@ def process_batch(batch, categories, failed=None, consecutive_failures=0):
         categories: Mapping of taxonomy key to GeoNode category id.
         failed: Mutable set tracking files that still need re-uploading.
         consecutive_failures: Failure streak carried in from earlier batches.
+        values_by_id: Mutable {str(geonode_id): values} map the upload fills
+            with per-administration reductions to push to the hub. None skips
+            the reduction entirely.
 
     Returns:
         The trailing consecutive-failure count after this batch.
@@ -305,12 +358,13 @@ def process_batch(batch, categories, failed=None, consecutive_failures=0):
             print(f"Uploading {basename} to GeoNode...")
             execution_id = upload_to_geonode(dataset_file)
             taxonomy = dataset_file.split('/')[-2]
-            tracking_upload_progress(
+            geonode_id = tracking_upload_progress(
                 execution_id=execution_id,
                 taxonomy=taxonomy.lower(),
                 categories=categories,
                 date_created=date_created
             )
+            record_admin_values(dataset_file, geonode_id, values_by_id)
             failed.discard(dataset_file)
             consecutive_failures = 0
         except Exception as e:
@@ -341,6 +395,9 @@ def run_upload(dataset_files, categories, batch_size=5, batch_delay=5):
     total_batches = (total_files + batch_size - 1) // batch_size
     consecutive_failures = 0
     aborted = False
+    # Filled per successful upload, then handed to the sync job via a sidecar
+    # so it can push each raster's per-administration values to the hub.
+    values_by_id = {}
 
     try:
         for i in range(0, total_files, batch_size):
@@ -352,7 +409,7 @@ def run_upload(dataset_files, categories, batch_size=5, batch_delay=5):
                 f"({len(batch)} files) ==="
             )
             consecutive_failures = process_batch(
-                batch, categories, failed, consecutive_failures
+                batch, categories, failed, consecutive_failures, values_by_id
             )
 
             # Add delay between batches (but not after the last batch)
@@ -364,6 +421,8 @@ def run_upload(dataset_files, categories, batch_size=5, batch_delay=5):
         aborted = True
     finally:
         save_failed_uploads(failed)
+        if values_by_id:
+            save_admin_values(values_by_id, ADMIN_VALUES_PATH)
 
     if failed:
         print(

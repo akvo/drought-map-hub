@@ -37,6 +37,8 @@ The per-task docs under each epic are its phases/checklist. Unlike WS-2, **E2–
 
 **WS-1 total ≈ 2 weeks.** E2–E4 carry the real uncertainty (new science + external APIs); E1/E5 are the port/integration bookends.
 
+**Follow-up discovered during integration (implemented):** [CDP-7](CDP-7_pipeline-per-admin-values.md) — the pipeline reduces each raster to per-administration `values` and pushes them to `/api/v1/rasters`, so the hub populates `Raster.values` and creates publications without a live-GeoNode download (realises [DIH-1](../2-v2-porting/DIH-1_v1-geonode-optional-app.md) section 11). Needs `country.topojson` provisioned into `cdi/config/`; the GeoNode download (worker-reachable `GEONODE_BASE_URL`) remains only as a fallback.
+
 ---
 
 ## Order of work

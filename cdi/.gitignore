@@ -189,6 +189,9 @@ geonode_category.json
 
 # Per-instance CDI config (see cdi_project_settings.json.example)
 /config/cdi_project_settings.json
+# Client boundaries the pipeline reduces rasters against (CDP-7). Per instance,
+# same file as app/backend/source/country.topojson (also gitignored there).
+/config/country.topojson
 
 # Runtime pipeline data: downloaded NDMC inputs, generated GeoTIFFs, URL logs
 /input_data/

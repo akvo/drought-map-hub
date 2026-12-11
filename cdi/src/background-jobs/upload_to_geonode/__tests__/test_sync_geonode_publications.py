@@ -41,6 +41,21 @@ def test_build_payload_maps_fields_and_drops_blanks():
     }
 
 
+def test_build_payload_attaches_pushed_values(monkeypatch):
+    """When the upload job recorded values for this raster, push them."""
+    vals = [{"administration_id": 1, "value": 0.1, "category": 2}]
+    monkeypatch.setattr(job, "_admin_values_cache", {"42": vals})
+    payload = job.build_payload(resource(), "cdi-raster-map")
+    assert payload["values"] == vals
+
+
+def test_build_payload_omits_values_when_absent(monkeypatch):
+    """No recorded values -> metadata-only push (no values key)."""
+    monkeypatch.setattr(job, "_admin_values_cache", {})
+    payload = job.build_payload(resource(pk=999), "cdi-raster-map")
+    assert "values" not in payload
+
+
 def test_build_payload_normalises_day_and_rejects_bad_input():
     assert job.build_payload(
         resource(date="2024-03-17"), "spi-raster-map"

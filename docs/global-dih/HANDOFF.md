@@ -183,6 +183,7 @@ flowchart LR
 4. ⏱️ **Early & time-sensitive (independent of CDP-0):** pin a checksummed NDMC reference snapshot — build/run `fetch_ndmc_reference.py` (CDP-5) to capture the Eswatini `Regional_Percentiles` with SHA256 + `Last-Modified`. NDMC already re-published files once (11 Aug 2026 backfill); pinning now protects the self-validation baseline before it changes again.
 5. Start CDP-2 → CDP-1 (VNP13A3 history **before 1 Nov 2026**) → CDP-3 (SPI/SM/EVI2) → CDP-4 → CDP-5 **without waiting for NDMC** — CDP-5 self-validates against NDMC's published files; NDMC's reply only refines defaults.
 6. ✅ Decided (2026-10-12, CDP-0 OQ-3/4): no wholesale v2-app move — port backend APIs first, frontend iteratively; keep both CDI repos.
+7. ✅ Done (2026-12-11): first live Namibia run validated end-to-end — fetch → CDI → GeoNode upload → portal sync → publication created "In Review" with per-administration drought classes. The pipeline now pushes `Raster.values` ([CDP-7](1-cdi-data-pipeline/CDP-7_pipeline-per-admin-values.md)), so the hub builds `initial_values` without a GeoNode download. Needs `country.topojson` provisioned into `cdi/config/` (gitignored, per instance).
 
 ---
 
