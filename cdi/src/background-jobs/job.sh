@@ -28,10 +28,13 @@ if [ -f "$client_conf" ] && ! cmp -s "$client_conf" "$runtime_conf"; then
 fi
 
 source ./utils.sh
-source ./job_01_check-dataset.sh
-source ./job_03_run_cdi.sh
-source ./job_04_upload_to_geonode.sh
-source ./job_05_sync_to_portal.sh
+# No NDMC download here (D-8): the pipeline holds zero NDMC code. NDMC's
+# published reference files are fetched only by the CDP-5 self-validation
+# harness in cdi/src/validation/, never by the pipeline.
+source ./job_01_fetch-raw.sh
+source ./job_02_run_cdi.sh
+source ./job_03_upload_to_geonode.sh
+source ./job_04_sync_to_portal.sh
 
 echo "Running pipeline in MODE=${MODE}"
 
@@ -71,42 +74,13 @@ is_weight_positive() {
     awk -v w="$weight" 'BEGIN { exit (w <= 0) }'
 }
 
-# Get weight values from config
-weight_esi=$(get_weight_from_config "esi")
-weight_evi2=$(get_weight_from_config "evi2")
-weight_spi=$(get_weight_from_config "spi")
-weight_sm=$(get_weight_from_config "sm")
-
-echo "Dataset weights from config: ESI=$weight_esi, EVI2=$weight_evi2, SPI=$weight_spi, SM=$weight_sm"
-
-# Conditional dataset downloads based on weights (datasets with weight 0 are skipped)
-if is_weight_positive "$weight_esi"; then
-    echo "ESI weight ($weight_esi) > 0, downloading ESI dataset..."
-    check_and_download_ESI_dataset "$MODE"
-else
-    echo "ESI weight ($weight_esi) = 0, skipping ESI dataset download"
-fi
-
-if is_weight_positive "$weight_evi2"; then
-    echo "EVI2 weight ($weight_evi2) > 0, downloading EVI2 dataset..."
-    check_and_download_EVI2_dataset "$MODE"
-else
-    echo "EVI2 weight ($weight_evi2) = 0, skipping EVI2 dataset download"
-fi
-
-if is_weight_positive "$weight_spi"; then
-    echo "SPI weight ($weight_spi) > 0, downloading SPI dataset..."
-    check_and_download_SPI_dataset "$MODE"
-else
-    echo "SPI weight ($weight_spi) = 0, skipping SPI dataset download"
-fi
-
-if is_weight_positive "$weight_sm"; then
-    echo "SM weight ($weight_sm) > 0, downloading SM dataset..."
-    check_and_download_SM_dataset "$MODE"
-else
-    echo "SM weight ($weight_sm) = 0, skipping SM dataset download"
-fi
+# Data acquisition (generic — any region). The pipeline derives percentiles
+# in-house from raw sources for every region; there is no NDMC "mode" (D-8).
+# NDMC published ready-made maps for Southern Africa only, so a global
+# deployment cannot depend on it. NDMC reference files are fetched only by the
+# CDP-5 validation harness (cdi/src/validation/), never by the pipeline.
+# Per-layer weight gating (weight 0 = skip) lives inside fetch_raw_data (D-7).
+fetch_raw_data "$MODE" || fetch_failed=1
 
 cleanup_output_data
 
@@ -128,6 +102,11 @@ else
 fi
 
 sync_geonode_to_portal
+
+if [ -n "${fetch_failed:-}" ]; then
+    echo "Pipeline finished, but raw fetch had failures (see fetch_log.json)."
+    exit 1
+fi
 
 if [ -n "${upload_failed:-}" ]; then
     echo "Pipeline finished, but GeoNode upload had failures (see ../../logs/upload_failures.json)."
