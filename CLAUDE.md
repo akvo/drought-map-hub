@@ -79,7 +79,7 @@ yarn test <path-or-pattern>      # frontend (jest); yarn test:watch to iterate
 ## CDI pipeline (`cdi/`)
 
 - `src/cdi-scripts/` — NDMC scientific scripts, ordered by filename (`STEP_0000` runs all; `STEP_01xx` ingest LST/NDVI/CHIRPS/soil-moisture, `STEP_02xx` percentile-rank, `STEP_03xx` weighted-sum CDI + export rasters). Settings in `cdi_*_settings.conf`.
-- `src/background-jobs/` — shell orchestration (`job_00_login` → `job_01_check-dataset` → `job_02_extract` → `job_03_run_cdi` → `job_04_upload_to_geonode`). `change-cdi-bounds.sh` / `change-cdi-weight.sh` reconfigure the pipeline per instance. Some datasets need **NASA Earthdata credentials** (in `cdi/.env`).
+- `src/background-jobs/` — shell orchestration (`job_01_fetch-raw` → `job_02_run_cdi` → `job_03_upload_to_geonode` → `job_04_sync_to_portal`), run in order by `job.sh`. `change-cdi-bounds.sh` / `change-cdi-weight.sh` reconfigure the pipeline per instance. Some datasets need **NASA Earthdata credentials** (in `cdi/.env`).
 - Rundeck triggers these on the remote CDI VM; the VM/node and auth are configured manually in Rundeck (see README §5).
 
 ## Conventions that aren't obvious

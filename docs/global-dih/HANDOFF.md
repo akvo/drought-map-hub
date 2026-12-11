@@ -34,7 +34,7 @@ The short list sent to the colleague, in four groups:
   - MODIS is at end of life.
 - So the first task is **CDP-0**: port the current pipeline from `akvo/eswatini-droughtmap-hub-cdi` `main @ e3651e9` (NDMC ESI/EVI2/SPI/SM) into `drought-map-hub/cdi`, then rename LST/NDVI → ESI/EVI2 across the app, Rundeck and GeoNode.
 - ✅ (2026-10-12) `drought-map-hub`'s uncommitted local work is handled: the per-instance files (`country.topojson`, `cdi/config/cdi_project_settings.json`) are now untracked and gitignored with `.example` templates, and the code fixes (`CDIMap.js` et al.) are committed on branch `chore/untrack-instance-config`.
-- ⚠️ **Kenya is outside NDMC's Southern_Africa extent.** In NDMC mode a Kenya instance gets no CDI until in-house mode (CDP-1 → CDP-6) lands. See CDP-0 OQ-1.
+- ⚠️ **Kenya is outside NDMC's Southern_Africa extent.** NDMC never published maps for it, so Kenya depends entirely on the in-house pipeline (CDP-1 → CDP-6); until that lands there is no CDI for Kenya. See CDP-0 OQ-1.
 
 ---
 

@@ -33,7 +33,7 @@ The per-task docs under each epic are its phases/checklist. Unlike WS-2, **E2–
 | **E2** | Raw fetch + grid/regrid | [CDP-1](CDP-1_raw-data-fetch.md) CHIRPS/FLDAS/ERA5-Land/VIIRS adapters · [CDP-2](CDP-2_grid-bounds-regrid.md) 0.05° grid, bounds snap, antimeridian, regrid | ~2–3d |
 | **E3** | Index derivation + percentile engine | [CDP-3](CDP-3_index-derivation.md) SPI-3/SM/EVI2 splice/ESI · [CDP-4](CDP-4_baseline-percentile-engine.md) frozen baselines + Gaussian/empirical percentiles + STEP_0100 contract | ~2–3d |
 | **E4** | Eswatini self-validation + NDMC review | [CDP-5](CDP-5_eswatini-validation.md) in-house vs NDMC report (cell/Inkhundla/D-class), PASS/FAIL, review email | ~1–2d |
-| **E5** | Pipeline integration | [CDP-6](CDP-6_pipeline-integration.md) `percentile_source` switch, incremental runs, yearly baseline roll, onboarding runbook, dead-code removal | ~1–2d |
+| **E5** | Pipeline integration | [CDP-6](CDP-6_pipeline-integration.md) in-house as the only path (NDMC retired to CDP-5 validation, D-8), incremental runs, yearly baseline roll, onboarding runbook, dead-code removal | ~1–2d |
 
 **WS-1 total ≈ 2 weeks.** E2–E4 carry the real uncertainty (new science + external APIs); E1/E5 are the port/integration bookends.
 
