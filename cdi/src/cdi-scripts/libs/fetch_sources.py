@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -498,24 +499,49 @@ def _fldas_constraint(bounds: Bounds) -> str:
 
 
 def _earthdata_session():
-    """A requests session authenticated to Earthdata via a mode-600 netrc in a
-    temp dir, removed by the caller. Credentials never touch argv/logs (D-2)."""
+    """A requests session authenticated to Earthdata Login, plus a cleanup
+    callable. Earthdata redirects cross-host to urs.earthdata.nasa.gov for the
+    OAuth step, and requests strips an explicit Authorization header on a
+    cross-host redirect, so Basic auth via ``sess.auth`` 401s at URS. A netrc is
+    re-applied per host across redirects (Session.rebuild_auth), which is what
+    URS needs. The netrc is mode-0600 in a temp dir; the caller must invoke the
+    returned cleanup to remove it. Credentials never touch argv/logs (D-2)."""
     import requests
     user = _require_env("EARTHDATA_USERNAME")
     pw = _require_env("EARTHDATA_PASSWORD")
-    sess = requests.Session()
-    sess.auth = (user, pw)  # urs.earthdata.nasa.gov Basic over TLS
-    return sess
+    tmpdir = tempfile.mkdtemp()
+    netrc_path = os.path.join(tmpdir, ".netrc")
+    fd = os.open(netrc_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(f"machine urs.earthdata.nasa.gov login {user} password {pw}\n")
+    prev_netrc = os.environ.get("NETRC")
+    os.environ["NETRC"] = netrc_path  # requests reads this per host
+
+    def cleanup():
+        if prev_netrc is None:
+            os.environ.pop("NETRC", None)
+        else:
+            os.environ["NETRC"] = prev_netrc
+        try:
+            os.remove(netrc_path)
+            os.rmdir(tmpdir)
+        except OSError:
+            pass
+
+    return requests.Session(), cleanup
 
 
 def _earthdata_download(url: str, out: Path) -> None:
-    sess = _earthdata_session()
-    resp = sess.get(url, stream=True, timeout=120, allow_redirects=True)
-    resp.raise_for_status()
-    _check_host(resp.url)  # refuse a redirect that left the allow-list
-    with open(out, "wb") as fh:
-        for chunk in resp.iter_content(chunk_size=1 << 20):
-            fh.write(chunk)
+    sess, cleanup = _earthdata_session()
+    try:
+        resp = sess.get(url, stream=True, timeout=120, allow_redirects=True)
+        resp.raise_for_status()
+        _check_host(resp.url)  # refuse a redirect that left the allow-list
+        with open(out, "wb") as fh:
+            for chunk in resp.iter_content(chunk_size=1 << 20):
+                fh.write(chunk)
+    finally:
+        cleanup()
 
 
 def _cmr_latest_granule(short_name: str, year: int, month: int,
