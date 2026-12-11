@@ -1,2 +1,8 @@
 requests==2.32.3
 pytest==8.3.2
+# Per-administration raster reduction pushed to the hub (admin_values.py).
+# rasterio/numpy are pinned to match cdi-scripts/requirements.txt so the
+# container resolves one set; geopandas reads the client boundaries.
+geopandas==1.0.1
+rasterio==1.3.10
+numpy==2.0.0

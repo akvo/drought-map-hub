@@ -252,6 +252,70 @@ def test_main(mock_open, mock_requests, monkeypatch):
     mock_patch.return_value = mock.Mock(status_code=200)
 
 
+def test_record_admin_values_skips_without_boundaries(monkeypatch, capfd):
+    """No boundaries file -> log and skip, never fail the upload."""
+    monkeypatch.setattr(
+        upload_to_geonode_job.os.path, "exists", lambda p: False
+    )
+    values = {}
+    upload_to_geonode_job.record_admin_values("/d/CDI/x.tif", 5, values)
+    assert values == {}
+    assert "No boundaries" in capfd.readouterr().out
+
+
+def test_record_admin_values_reduces_and_keys_by_id(monkeypatch):
+    monkeypatch.setattr(
+        upload_to_geonode_job.os.path, "exists", lambda p: True
+    )
+    monkeypatch.setattr(
+        upload_to_geonode_job, "reduce_raster_to_admin_values",
+        lambda f, t: [{"administration_id": 1, "value": 0.1, "category": 2}],
+    )
+    values = {}
+    upload_to_geonode_job.record_admin_values("/d/CDI/x.tif", 5, values)
+    assert values == {
+        "5": [{"administration_id": 1, "value": 0.1, "category": 2}]
+    }
+
+
+def test_record_admin_values_tolerates_reducer_error(monkeypatch, capfd):
+    """A bad raster is logged, not raised: the upload already succeeded."""
+    monkeypatch.setattr(
+        upload_to_geonode_job.os.path, "exists", lambda p: True
+    )
+
+    def boom(f, t):
+        raise RuntimeError("bad raster")
+
+    monkeypatch.setattr(
+        upload_to_geonode_job, "reduce_raster_to_admin_values", boom
+    )
+    values = {}
+    upload_to_geonode_job.record_admin_values("/d/CDI/x.tif", 5, values)
+    assert values == {}
+    assert "Could not reduce" in capfd.readouterr().out
+
+
+def test_process_batch_records_admin_values(monkeypatch):
+    """A successful upload feeds its reduced values into values_by_id."""
+    monkeypatch.setattr(
+        upload_to_geonode_job, "upload_to_geonode", lambda f: "exec"
+    )
+    monkeypatch.setattr(
+        upload_to_geonode_job, "tracking_upload_progress", lambda **k: 77
+    )
+    monkeypatch.setattr(
+        upload_to_geonode_job.os.path, "exists", lambda p: True
+    )
+    monkeypatch.setattr(
+        upload_to_geonode_job, "reduce_raster_to_admin_values",
+        lambda f, t: [{"administration_id": 1}],
+    )
+    values = {}
+    process_batch(["/d/CDI/f_202401.tif"], {}, set(), 0, values)
+    assert values == {"77": [{"administration_id": 1}]}
+
+
 def test_every_http_call_sets_a_timeout(mock_requests, tmp_path):
     """No request may block forever.
 
