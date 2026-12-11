@@ -154,7 +154,7 @@ python cdi/src/cdi-scripts/snap_bounds.py path/to/country.geojson
 
 ### Backward Compatibility
 - [ ] Eswatini's grid is byte-identical. A regression test checks the 44 lats and 44 lons.
-- [ ] NDMC mode's STEP_0100 window read is unchanged for non-crossing bounds.
+- [ ] The existing STEP_0100 window read is unchanged for non-crossing bounds.
 
 ### Seeder/CLI Compatibility
 - [ ] New CLI: `snap_bounds.py`.

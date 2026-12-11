@@ -100,7 +100,7 @@ Do the four CDI sources actually have data over small and scattered islands? Eac
 - [ ] Only the months that are missing are downloaded. Gaps anywhere in the history are filled, not just the last month.
 - [ ] Each parameter's baseline window is fixed and stored. It is recorded in the NetCDF attributes (`baseline_start`, `baseline_end`, `n_years`).
 - [ ] Ranking is vectorised (numpy) and handles gaps by date, never by an index stride.
-- [ ] `percentile_source` is `ndmc` or `inhouse`. Existing Eswatini production stays on `ndmc` (no drift) until signed off; a new non-Southern-Africa country defaults to `inhouse`.
+- [ ] The pipeline derives percentiles **in-house for every region** (CDP-1 D-8) — there is no NDMC mode. Moving Eswatini from NDMC's published maps to in-house values is a one-time, validated cutover (CDP-6), not a config toggle.
 - [ ] **Independence:** an `inhouse` run completes end-to-end with **no NDMC files and no NDMC reply**. NDMC files are read only by the CDP-5 comparison, never by the pipeline.
 - [ ] Pytest covers ranking edge cases (ties, gaps, all-missing pixel), SPI against a published reference series, and the subset-to-grid alignment.
 
@@ -114,7 +114,6 @@ There are no hub DB changes. The pipeline's file contracts are listed below.
 
 ```json
 {
-  "percentile_source": "inhouse",
   "baseline": { "years": 40, "end_year": 2025 },
   "sources": {
     "spi":  { "provider": "chirps",  "product": "CHIRPS-2.0 global_monthly", "accumulation": 3 },
@@ -136,17 +135,19 @@ output_data/STEP_0100_{PARAM}_pct_rank_{region}.nc              # UNCHANGED cont
 ### Migration Strategy
 
 ```
-- ndmc mode keeps today's code path byte-for-byte.
-- inhouse mode is a new STEP_0100 variant, STEP_0110_compute_inhouse_percentiles.py.
-  It writes the same output file and variable names (esi_pct_rank, …).
-- Rollback: set percentile_source back to ndmc.
+- STEP_0110_compute_inhouse_percentiles.py produces the STEP_0100 output
+  (same file and variable names: esi_pct_rank, …) for every region.
+- The legacy NDMC download is deleted from the pipeline; CDP-5's self-validation
+  harness (`cdi/src/validation/`) fetches NDMC reference files itself.
+  0301 → upload → sync are unchanged.
+- Eswatini cutover rollback: redeploy the previous NDMC-based release (CDP-6).
 ```
 
 ---
 
 ## 4. API Contract
 
-### 4.1 Step chain (inhouse mode)
+### 4.1 Step chain
 
 ```
 job_01  fetch_raw.py <param>     one adapter per provider: chirps | cds | opendap | lpdaac
@@ -193,7 +194,7 @@ The login model changes from generation 1's daily `wget` cookie refresh against 
 - Self-validate against NDMC's already-published Eswatini files (CDP-5 / section 9) — this needs no reply from NDMC.
 - Send NDMC the method questions + the CDP-5 report in parallel. Their answers refine the defaults and raise confidence; they do not gate execution.
 
-**Independence principle:** a deployment in `percentile_source: inhouse` must produce a CDI with **zero NDMC files and zero NDMC replies**. Anything that would block a run on NDMC is a bug, not a dependency. NDMC files are touched only by the CDP-5 comparison, never by the pipeline itself. (A single volunteer-scale source already failed once — the 2026 LST disruption — and NDMC may stop publishing the Southern-Africa percentiles at any time, which would break `ndmc` mode. In-house is the **continuity plan**, not a nice-to-have.)
+**Independence principle:** every deployment must produce a CDI with **zero NDMC files and zero NDMC replies**. Anything that would block a run on NDMC is a bug, not a dependency. NDMC files are touched only by the CDP-5 comparison, never by the pipeline itself. (A single volunteer-scale source already failed once — the 2026 LST disruption — and NDMC may stop publishing the Southern-Africa percentiles at any time; since those maps cover Southern Africa only, no other region could ever depend on them. In-house is the **only** path, not a nice-to-have.)
 
 **Rationale**:
 - The business requirement is *every* country, so independence is the goal.
@@ -305,12 +306,12 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 ## 7. Compatibility & Migration
 
 ### Backward Compatibility
-- [ ] `percentile_source` defaults to `ndmc`, so the Eswatini production cron is untouched.
+- [ ] Eswatini production keeps running its currently-deployed NDMC-based release until the in-house cutover is validated (CDP-5) and announced (CDP-6).
 - [ ] GeoTIFF names, GeoNode categories and the hub sync are unchanged.
 - [ ] `ECMWF_API_KEY` and `EARTHDATA_*` are added to the pipeline `env.example`. Today they exist only in the hub `.env`.
 
 ### Seeder/CLI Compatibility
-- [ ] `job.sh all|recent` keeps working in both modes.
+- [ ] `job.sh all|recent` runs the in-house chain for any region.
 - [ ] New flags: `--rebuild-baseline` and `--compare-ndmc` (the spike's validation report).
 - [ ] Delete the dead code listed in section 1.1 once 0110 supersedes it.
 
@@ -329,7 +330,7 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 | Test Type | Coverage |
 |---|---|
 | Unit | Mid-rank with ties, gaps, all-missing pixel, n=1. SPI against a reference series (e.g. the `climate-indices` package output for one CHIRPS pixel). Φ(SPI) is monotone. Depth weighting. Bounds snapping. |
-| Integration | Synthetic raw NetCDFs through 0110 → 0301 → 0303, reusing `test_cdi_pipeline.py` fixtures. The output must match the ndmc-mode contract (names, dims, −9999). |
+| Integration | Synthetic raw NetCDFs through 0110 → 0301 → 0303, reusing `test_cdi_pipeline.py` fixtures. The output must match the STEP_0100 contract 0301 reads today (names, dims, −9999). |
 | Validation (spike) | Eswatini, overlap period 2012–2026 (all four NDMC inputs now start in 2012), in-house vs NDMC, per param and for the CDI. Report: Pearson r, mean bias, and D-class confusion matrix per month. **Never compare against the GeoTIFF archive and GeoNode together: they are different vintages.** |
 
 ---
@@ -378,7 +379,7 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 
 | # | Task | Size |
 |---|---|---|
-| 5 | `percentile_source` switch in `job.sh` / `STEP_0000`; incremental missing-month fetch | S |
+| 5 | In-house chain wired into `job.sh` / `STEP_0000` as the only path (NDMC download retired, D-8); incremental missing-month fetch | S |
 | 6 | Yearly `--rebuild-baseline` job + baseline vintage in NetCDF/GeoTIFF metadata | S |
 | 7 | `snap_bounds.py` + new-country onboarding runbook; delete dead code | S |
 

@@ -56,7 +56,7 @@ Goal:
 - [ ] VIIRS is fetched by tile. Only the EVI2 and QC layers are kept, and the raw tile is deleted after extraction.
 - [ ] The bbox is padded by 0.5° on each side so that CDP-2's regridding has neighbours at the edges.
 - [ ] Writes are atomic: download to `*.tmp`, validate it opens, then rename.
-- [ ] Failed requests retry 3 times with exponential backoff. A month that still fails is listed in the run summary, and the run exits non-zero.
+- [ ] Failed requests retry 3 times with exponential backoff. A month that still fails for a real reason (network/auth/corrupt) is listed in the run summary and the run exits non-zero. A month the provider has not published yet (a trailing-edge 404 / empty search) is reported as a skip, not a failure (D-9).
 - [ ] The EVI2 sensor is chosen by date: VNP13A3 up to and including 2026-10, and VJ113A3 after that. For the 2018-01 → 2026-10 overlap, **both** sensors are fetched so CDP-3 can measure the bias between them.
 - [ ] A bbox that crosses the antimeridian (`w_lon > e_lon`, e.g. Fiji) is split into two requests and joined. This uses CDP-2's `split_bounds()`.
 - [ ] A full 40-year Eswatini fetch of SPI, SM and ESI, plus 14 years of EVI2, transfers less than 6 GB, nearly all of it VIIRS tiles.
@@ -67,19 +67,22 @@ Goal:
 
 There are no hub database changes. These are the file and config contracts.
 
-### New config block (`cdi_project_settings.conf`)
+### Source configuration — environment variables (see D-6)
 
-```json
-"sources": {
-  "spi":  { "provider": "chirps",  "product": "CHIRPS-2.0", "variable": "precip" },
-  "sm":   { "provider": "opendap", "product": "FLDAS_NOAH01_C_GL_M.001",
-            "variables": ["SoilMoi00_10cm_tavg", "SoilMoi10_40cm_tavg", "SoilMoi40_100cm_tavg"] },
-  "esi":  { "provider": "cds",     "product": "reanalysis-era5-land-monthly-means",
-            "variables": ["total_evaporation", "potential_evaporation"] },
-  "evi2": { "provider": "lpdaac",  "products": [
-              { "short_name": "VNP13A3", "version": "002", "until": "2026-10" },
-              { "short_name": "VJ113A3", "version": "002", "from":  "2018-01" } ] }
-}
+Source endpoints, datasets and variables are **environment variables**, canonical values committed in `env.example` (D-6), not a JSON block. The shape below is a *readable description of the fields each provider needs*, not a file that is read:
+
+```
+# CHIRPS (SPI) — v3.0 default (OQ-2)
+CHIRPS_URL_TEMPLATE  .../CHIRPS/{version}/monthly/global/cogs/chirps-{version}.{year}.{month:02d}.cog
+CHIRPS_VERSION       v3.0
+# FLDAS (SM) — OPeNDAP, vars SoilMoi 0-10 / 10-40 / 40-100 cm
+FLDAS_URL_TEMPLATE   .../FLDAS_NOAH01_C_GL_M.001:...{granule}.dap.nc4?dap4.ce={ce}
+# ERA5-Land (ESI) — CDS; ECMWF_API_URL already exists
+ECMWF_API_URL        https://cds.climate.copernicus.eu/api
+ERA5_DATASET         reanalysis-era5-land-monthly-means
+ERA5_VARIABLES       total_evaporation,potential_evaporation
+# VIIRS (EVI2) — CMR search endpoint; the two-sensor VNP13A3→VJ113A3 cutover rule is in code (D-6)
+VIIRS_CMR_URL        https://cmr.earthdata.nasa.gov/search/granules.json
 ```
 
 ### New files
@@ -95,7 +98,7 @@ input_data/raw/fetch_log.json
 ### Migration Strategy
 
 ```
-- Additive only. NDMC mode (input_data/{ESI,EVI2,SPI,SM}/*.tif) is untouched.
+- Additive only: fetch writes under `input_data/raw/` only. The old NDMC inputs dir (`input_data/{ESI,EVI2,SPI,SM}/*.tif`) is no longer produced; CDP-5's validation harness (`cdi/src/validation/`) manages its own NDMC reference files.
 - Rollback: delete input_data/raw/.
 ```
 
@@ -108,20 +111,24 @@ input_data/raw/fetch_log.json
 ```bash
 python cdi/src/cdi-scripts/fetch_raw.py --param {spi|sm|esi|evi2|all} \
        --from YYYY-MM --to YYYY-MM [--force] [--dry-run]
-# exit 0 = all months present; exit 1 = one or more months failed (listed)
+# exit 0 = every month present or not-yet-published (skipped); exit 1 = a real failure (listed)
 ```
 
 ### Provider functions (one module, a plain dict, no registry class)
 
 ```python
-def fetch_month(param: str, month: date, bbox: Bounds, out: Path) -> Path: ...
-
+# Per-month providers — signature (year, month, bounds, out, sensor=None) -> Path.
 PROVIDERS = {
-    "chirps":  fetch_chirps_cog,      # rasterio /vsicurl/ windowed read
-    "opendap": fetch_fldas_opendap,   # DAP4 index-range constraint
-    "cds":     fetch_era5land_cds,    # cdsapi, one request per YEAR (12 months)
-    "lpdaac":  fetch_viirs_tiles,     # CMR granule search (bbox+temporal) → tile download
+    "chirps":  fetch_chirps,   # SPI  — rasterio /vsicurl/ windowed read
+    "opendap": fetch_fldas,    # SM   — DAP4 index-range constraint
+    "lpdaac":  fetch_viirs,    # EVI2 — CMR granule search (bbox+temporal) → tile
 }
+PARAM_PROVIDER = {"spi": "chirps", "sm": "opendap", "evi2": "lpdaac"}
+
+# ESI is NOT in the per-month dict: CDS batches a whole year per request (D-3),
+# so it has its own signature and fetch_raw.py routes it separately.
+def fetch_era5land_year(year: int, months: list[int], bounds: Bounds,
+                        raw_dir: Path, region: str) -> list[Path]: ...
 ```
 
 ---
@@ -157,14 +164,96 @@ PROVIDERS = {
 - VNP13A3 stops on 1 Nov 2026.
 - The EVI2 baseline (2012 →) must splice onto VJ113A3. Without the 2018–2026 overlap there is no way to measure a sensor bias.
 
+### D-5: Fetch is a Python tool invoked by a thin shell job, not a pure shell script
+**Options**:
+1. A pure shell script, as the legacy NDMC download job was.
+2. A Python CLI (`cdi-scripts/fetch_raw.py`) called by a thin shell wrapper (`background-jobs/job_01_fetch-raw.sh`), the way `job_02_run_cdi.sh` calls `STEP_0000`.
+
+**Decision**: 2. The shell job orchestrates (activate env → run the tool); the fetch itself is Python.
+
+**Rationale**:
+- The legacy NDMC download was pure shell only because NDMC serving is a dumb HTTP download of ready-made `.tif`s. In-house fetch is not dumb: **3 of 4 providers need Python/GDAL libraries** — `cdsapi` for CDS ERA5-Land (the hub already pins `cdsapi==0.7.7`; there is no clean shell equivalent for its queue/poll/retrieve), a windowed `/vsicurl/` COG read for CHIRPS, a DAP4 index-range constraint for FLDAS, and HDF5 layer extraction for VIIRS. A shell version would be curl + `gdal_translate` glue reimplementing what `cdsapi` and `rasterio` already do — and CDP-S already wrote and proved the CHIRPS + ERA5-Land fetch in Python.
+- **Security (= D-2).** Generation 1 fetched in shell with `wget --user --password`, leaking the Earthdata password on the command line (visible in `ps`). The move to Python + a mode-600 netrc was the fix. A shell fetch reopens that.
+- **File organisation.** This keeps every shell script in `background-jobs/` and every Python file in `cdi-scripts/`, matching the `job_02_run_cdi.sh → STEP_0000` split (shell orchestrates, Python computes).
+
+**Impact**:
+- New shell wrapper `background-jobs/job_01_fetch-raw.sh` — fetch is the first acquisition step, so with the NDMC download gone the jobs renumber to `job_01_fetch-raw` → `job_02_run_cdi` → `job_03_upload_to_geonode` → `job_04_sync_to_portal`. It activates the Python env and runs `fetch_raw.py`, exactly like `job_02_run_cdi.sh`.
+- `job.sh` calls `job_01_fetch-raw.sh` as its sole acquisition step, in place of the old NDMC download — for every region (D-8).
+- Note for naming: `fetch_raw.py` is **not** a `STEP_NNNN` script — those are the no-argument, network-free compute steps that `STEP_0000` runs inline (the CDP-3 derivations). Fetch is the acquisition layer — the in-house replacement for the old NDMC download.
+
+### D-6: Source config is env-based, with the VIIRS sensor rule in code
+**Options**:
+1. A JSON config file (e.g. `cdi_sources.json`) read by `config_reader`.
+2. Environment variables, the way `DOWNLOAD_NDMC_BASE_URL` and `ECMWF_API_KEY` already work.
+
+**Decision**: 2 — env. Each source's endpoint, dataset/product and variables are environment variables; **`env.example` is the committed source of truth** for the canonical values, and the code reads them as `os.environ.get("NAME", DEFAULT)` so a deployment can override but rarely needs to. Secrets (`ECMWF_API_KEY`, `EARTHDATA_USERNAME/PASSWORD`) stay env-only and are referenced by name, never printed. **The one exception is VIIRS**: only its endpoint template + `EARTHDATA_*` go to env; the two-sensor, date-ranged selection stays in code.
+
+**Rationale**:
+- **Consistency + simplicity.** Env is already the pattern (NDMC base URL, CDS key), it needs no new file and no `config_reader` change, and it is a clean 12-factor layout.
+- **"One place" when a URL changes.** Endpoints are identical for every country, so they are *not* per-instance values. Keeping the canonical values in the committed `env.example` (plus the code default) means a provider URL change (CHC moved the CHIRPS path, GES DISC retired `hydro1`) is **one commit**, inherited by every deployment — not an edit of N client `.env` files. A per-instance file would have reintroduced exactly that pain.
+- **Why VIIRS is the exception.** The other three providers are "an endpoint plus a couple of scalars" — a natural fit for `KEY=value`. VIIRS is not a scalar: it is two products with a **dated cutover** (VNP13A3 until 2026-10, VJ113A3 from 2018; D-4) and NASA's successor lineage still moves (VJ213A3 was NASA's first-choice successor, [EPIC-2](cdi-inhouse-percentiles.md) §1.2). Expressing a date-ranged, two-sensor rule as a flat env string is a mini-DSL; and switching sensors already requires code anyway (measuring the new inter-sensor bias offset, CDP-3). So the **endpoint** is env, the **sensor-for-date-range rule** is code. The deciding factor is structure, not how often the value changes.
+
+**Impact**:
+- `env.example` gains the in-house source vars (e.g. `CHIRPS_URL_TEMPLATE`, `CHIRPS_VERSION`, `FLDAS_URL_TEMPLATE`, `ERA5_DATASET`, `ERA5_VARIABLES`, `VIIRS_CMR_URL`) alongside the existing `DOWNLOAD_NDMC_*` and `ECMWF_*` (the CDS endpoint reuses the existing `ECMWF_API_URL`, not a new var). `EARTHDATA_USERNAME/PASSWORD` are added (CDP-1 §7).
+- The §3 `sources` block below, sketched as JSON, is **superseded by these env vars** — it remains only as a readable description of the fields each provider needs.
+- **Remove a layer** = set its weight to `0` in `cdi_project_settings.conf` ([EPIC-2 D-7](cdi-inhouse-percentiles.md#5-decision-log)), not by deleting a URL.
+- **Allow-list (§8) is derived from the configured endpoints**: the resolved (post-redirect) host must match a configured provider host, plus the LP DAAC delivery CDN (`*.cloudfront.net`) that an authenticated Earthdata download redirects to; a redirect to any other host is refused. One source of truth, no SSRF hole.
+
+### D-7: Fetch is idempotent and resumable at month granularity, not within a file
+**Decision**: a run resumes by **skipping months already on disk and fetching only the missing ones**. There is no byte-level (HTTP range) resume inside a single file — a partial download is discarded and that month is re-fetched whole.
+
+**Rationale**:
+- **Month-level resume is the one that matters.** A 40-year backfill is thousands of monthly files; if a run dies at month 300 of 480, re-running must pick up at 301, not restart. That is covered by gap detection (UAC, §2) + the `fetch_log.json` state file.
+- **Atomic writes make resume safe.** Download to `*.tmp`, validate it opens, then rename (D-1/§2). A run killed mid-write never leaves a half-file that looks complete, and a stale `*.tmp` is simply ignored/overwritten on the next run, so no cleanup step is needed.
+- **Failures are explicit, not silent.** Each month retries 3× with exponential backoff; months that still fail for a real reason are listed in the run summary and the run exits non-zero, so the operator knows exactly what to re-run. Months the provider has not published yet are skipped, not failed (D-9).
+- **Within-file byte resume is not worth it.** The files are tiny — CHIRPS is a windowed read, FLDAS ~45 KB, ERA5-Land ~35 KB; the largest is a VIIRS tile (~27 MB), still cheap to redo. HTTP range resume would add complexity and per-provider edge cases for no real gain.
+
+**Impact**:
+- The CLI checks for a present, openable file (`missing_months()`) before fetching, and every provider writes atomically.
+- No partial-file or `.tmp`-cleanup logic is required beyond the atomic rename.
+- A re-run after a crash, or after deleting specific months, converges to a complete history with no `--force` needed (`--force` only overrides the skip to re-fetch present months).
+
+### D-8: No NDMC data mode — the pipeline is generic (in-house) for every region
+**Options**:
+1. A runtime `percentile_source` switch (`ndmc` | `inhouse`): download NDMC's ready-made maps, or fetch raw and derive percentiles in-house.
+2. One generic path: always fetch raw and derive percentiles in-house; NDMC is not a data source.
+
+**Decision**: 2. `job.sh` always runs `job_01_fetch-raw.sh`. There is no `PERCENTILE_SOURCE` toggle.
+
+**Rationale**:
+- **NDMC covers Southern Africa only.** Its published percentile maps do not exist for other regions, so a global DIH deployment — the whole point of EPIC-2 — cannot depend on them. On day one a region may be anywhere; the in-house path is the only one that works everywhere, which makes it *the* path, not a mode.
+- **A toggle defaulting to `ndmc` is the wrong default for a global product** and adds a dead branch every non-Southern-Africa instance must avoid. Deleting it is less code (removed the `PERCENTILE_SOURCE` block and its per-layer weight pre-compute from `job.sh`).
+- **NDMC keeps exactly one role: a validation reference.** [CDP-5](CDP-5_eswatini-validation.md) downloads NDMC's *published* Eswatini files to compare in-house output against them. That fetch lives in the CDP-5 self-validation harness (`cdi/src/validation/`, a sibling of `background-jobs/` and `cdi-scripts/`); the old `job_01_check-dataset.sh` is deleted so the pipeline holds zero NDMC code.
+
+**Impact**:
+- `job.sh` acquisition is a single `fetch_raw_data "$MODE"`; the NDMC download branch and the `weight_*` pre-compute are gone (weight gating lives inside `fetch_raw_data`). With the old NDMC job removed, the remaining jobs renumber to `job_01_fetch-raw` … `job_04_sync_to_portal`.
+- [CDP-6](CDP-6_pipeline-integration.md) no longer "formalises a switch" — the pipeline carries no NDMC download at all; NDMC-reference fetching belongs to the CDP-5 harness in `cdi/src/validation/`.
+- Supersedes the earlier `PERCENTILE_SOURCE` framing in D-5's Impact.
+
+### D-9: A month the provider has not published yet is a skip, not a failure
+**Options**:
+1. Any month that does not download is a failure (retry, list, exit 1).
+2. Distinguish "the provider has no data for this month yet" from a real error, and treat the former as a skip.
+
+**Decision**: 2. When a source legitimately has no data for a requested month — a trailing-edge 404 (CHIRPS COG) or an empty CMR search (VIIRS) — the adapter raises a `SourceNotAvailable` sentinel that `fetch_raw.py` reports as a warned **skip**: not retried, not counted as a failure, no non-zero exit. Real errors (network, auth, corrupt data) are unchanged — retried, listed, exit 1.
+
+**Rationale**:
+- In `recent` mode the requested window runs to the current month, but the newest 1–2 months are usually unpublished (CHIRPS v3 and VIIRS both lag), so treating that as a failure made every routine run exit 1.
+- ERA5-Land already behaved this way — CDS simply returns the months it has — so this aligns the other sources with it.
+
+**Impact**:
+- `job.sh` no longer reports "raw fetch had failures" for a routine trailing-edge gap; downstream steps run on whatever months are present (STEP_0100 already tolerates missing months).
+- Added during implementation and validated on a live Namibia run (all four indices fetched, derived, uploaded and synced; the only skips were the current/next unpublished months).
+
 ---
 
 ## Implementation steps
 
-1. Add the `sources` block to `cdi_project_settings.conf`. → verify: config parses; NDMC-mode files untouched.
-2. Implement `fetch_month()` + the 4 provider functions (`chirps`/`opendap`/`cds`/`lpdaac`) in one module with a plain `PROVIDERS` dict. → verify: unit test each provider against a mocked response writes a `.nc` with bbox + 0.5° margin and the required attrs.
-3. `fetch_raw.py` CLI (`--param/--from/--to/--force/--dry-run`), writing `input_data/raw/{PARAM}/…` + `fetch_log.json`. → verify: `--dry-run` lists months; exit 1 when a month fails (listed).
+1. Add the in-house source vars to `env.example` (D-6): `CHIRPS_URL_TEMPLATE`/`CHIRPS_VERSION`, `FLDAS_URL_TEMPLATE`, `ERA5_DATASET`/`ERA5_VARIABLES` (CDS endpoint reuses `ECMWF_API_URL`), `VIIRS_CMR_URL`, plus `EARTHDATA_USERNAME/PASSWORD`. → verify: code reads each via `os.environ.get(NAME, DEFAULT)`; no existing pipeline files are overwritten.
+2. Implement the provider functions in one module: a plain `PROVIDERS` dict for the three per-month providers (`chirps`/`opendap`/`lpdaac`) plus `fetch_era5land_year()` for ESI (year-batched, D-3); the VIIRS sensor-for-date-range cutover lives in code (D-6). → verify: unit test each provider against a mocked response writes a `.nc` with bbox + 0.5° margin and the required attrs.
+3. `fetch_raw.py` CLI (`--param/--from/--to/--force/--dry-run`), writing `input_data/raw/{PARAM}/…` + `fetch_log.json`, idempotent + month-resumable with atomic writes (D-7). → verify: `--dry-run` lists months; a re-run skips present months and fetches only missing ones; exit 1 on a real failure (listed), while a not-yet-published month is skipped (D-9).
 4. ERA5-Land one request per **year**; VIIRS fetches both sensors during overlap. → verify: a 2-year ESI fetch issues 2 CDS requests; a VIIRS overlap month pulls both VNP13A3 + VJ113A3.
+5. Shell wrapper `background-jobs/job_01_fetch-raw.sh` (D-5): activate the Python env and run `fetch_raw.py`, like `job_02_run_cdi.sh`; wire `job.sh` to call it as the sole acquisition step, replacing the old NDMC download (D-8). → verify: `job.sh` runs the raw fetch for any configured region; no NDMC download in the run path.
 
 ---
 
@@ -172,9 +261,9 @@ PROVIDERS = {
 
 | CDI input | Provider | Product | Variables fetched | History |
 |---|---|---|---|---|
-| SPI | `chirps` | CHIRPS-2.0 monthly COG | precip (mm) | 1981 → |
+| SPI | `chirps` | CHIRPS v3.0 monthly COG (OQ-2) | precip (mm) | 1981 → |
 | SM | `opendap` | FLDAS_NOAH01_C_GL_M.001 | SoilMoi 0–10, 10–40, 40–100 cm | 1982 → |
-| ESI | `cds` | ERA5-Land monthly means | total_evaporation, potential_evaporation | 1950 → |
+| ESI | `cds` (year-batched, D-3) | ERA5-Land monthly means | total_evaporation, potential_evaporation | 1950 → |
 | EVI2 | `lpdaac` | VNP13A3.002 → VJ113A3.002 | `1 km monthly EVI2` + pixel reliability | 2012 → / 2018 → |
 
 ---
@@ -182,12 +271,12 @@ PROVIDERS = {
 ## 7. Compatibility & Migration
 
 ### Backward Compatibility
-- [ ] The NDMC download path (`job_01_check-dataset.sh`) is unchanged.
+- [ ] The NDMC download (`job_01_check-dataset.sh`) is deleted from the pipeline (D-8). NDMC's published reference files are downloaded by the [CDP-5](CDP-5_eswatini-validation.md) self-validation harness in `cdi/src/validation/`, which owns that code.
 - [ ] `ECMWF_API_KEY`, `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` are added to the pipeline's `env.example`. Today they exist only in the hub's `.env`.
 - [ ] `cdsapi` is added to `cdi-scripts/requirements.txt`. No other new dependency is needed.
 
 ### Seeder/CLI Compatibility
-- [ ] New CLI: `fetch_raw.py`. `job.sh` calls it only in `inhouse` mode (CDP-6).
+- [ ] New CLI: `fetch_raw.py` (Python, in `cdi-scripts/`), invoked by a thin shell wrapper `background-jobs/job_01_fetch-raw.sh` (D-5). `job.sh` calls `job_01_fetch-raw.sh` as its sole acquisition step for every region (D-8).
 
 ---
 
@@ -195,7 +284,7 @@ PROVIDERS = {
 
 - [ ] Credentials come from the environment only. The netrc is mode 600 in a temp dir, removed in a `finally` block.
 - [ ] They are never passed on argv and never logged. `cdsapi` logging is muted, as in the hub's `fetch_agera5_observations`.
-- [ ] Hosts are allow-listed: `data.chc.ucsb.edu`, `opendap.earthdata.nasa.gov`, `data.lpdaac.earthdatacloud.nasa.gov`, `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, `cds.climate.copernicus.eu`. Redirects to any other host are refused.
+- [ ] Hosts are allow-listed, **derived from the configured source endpoints** (D-6): the resolved (post-redirect) host of every fetch must match the host of its configured URL. With today's endpoints that set is `data.chc.ucsb.edu`, `opendap.earthdata.nasa.gov`, `data.lpdaac.earthdatacloud.nasa.gov`, `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, `cds.climate.copernicus.eu`, plus the LP DAAC delivery CDN `*.cloudfront.net` that the authenticated VIIRS download redirects to (no credentials are sent there — the netrc is scoped to `urs.earthdata.nasa.gov`). Redirects to any other host are refused.
 
 ---
 
@@ -231,6 +320,6 @@ PROVIDERS = {
 
 | Role | Name | Date | Status |
 |------|------|------|--------|
-| Developer | | | |
+| Developer | Iwan Firmawan | 2026-12-10 | ✅ Approved |
 | Tech Lead | | | |
 | Product | | | |

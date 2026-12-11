@@ -102,8 +102,10 @@ jobs:
       - name: Run tests
         working-directory: cdi/src/cdi-scripts
         # The tests write into a tmp_path tree and chdir into it; they need no
-        # repo data and touch nothing under the checkout.
-        run: pytest __tests__/ -v
+        # repo data and touch nothing under the checkout. `not network`
+        # deselects the live-service integration tests (CDP-1 §9), which run
+        # only on demand with credentials.
+        run: pytest __tests__/ -v -m "not network"
 
   cdi-geonode-upload:
     name: CDI GeoNode upload

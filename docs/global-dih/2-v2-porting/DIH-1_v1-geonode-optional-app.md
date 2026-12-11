@@ -21,7 +21,7 @@ The CDI pipeline pushes a finished publication to the hub via `/api/v1/geonode/p
 
 | | What it is | Stores rasters? |
 |---|---|---|
-| **GeoNode** | the external spatial server (own compose) | **Yes — the raster store.** `cdi/.../job_04_upload_to_geonode` uploads the GeoTIFFs here directly |
+| **GeoNode** | the external spatial server (own compose) | **Yes — the raster store.** `cdi/.../job_03_upload_to_geonode` uploads the GeoTIFFs here directly |
 | **`v1_geonode`** | the hub endpoints that receive the pipeline push and serve it from a metadata **cache** (`PublicationGeonode`) | **No raster files** — only GeoNode resource *metadata* (ids, URLs, size) |
 
 ## 2. Where it is toggled, and what "off" means
@@ -29,9 +29,9 @@ The CDI pipeline pushes a finished publication to the hub via `/api/v1/geonode/p
 - **Toggle = env, via [DIH-2](DIH-2_module-system.md).** The app stays in `INSTALLED_APPS` always (D-2: *installed, not wired*); `DIH_MODULES` (comma-separated env var, unset = all on) decides whether its URLs are wired. The per-client wizard (`SiteConfig.modules`, DIH-9) narrows within what the env allows: `effective = env_allows ∧ wizard_enabled`.
 - **Off →** `/api/v1/geonode/*` returns **404** (module disabled), Eswatini (on) is unchanged.
 
-**How the pipeline knows whether to push — config, not status-probing.** The CDI→hub push is a pipeline step (`job_05_sync_to_portal.sh`, ported in CDP-0; the current `cdi/job.sh` only runs `job_00..04`). It is **gated by env**: it POSTs only when `DROUGHTMAP_HUB_URL` + `DROUGHTMAP_HUB_API_KEY` are set in `cdi/.env`; unset → it skips silently. The pipeline never *probes* the hub to decide — the enable/disable signal is configuration. Auth is an **API key** (`HasApiKey`), never HTTP-status branching: a `400`/`404`/auth error must not be reinterpreted as "module disabled".
+**How the pipeline knows whether to push — config, not status-probing.** The CDI→hub push is a pipeline step (`job_04_sync_to_portal.sh`, ported in CDP-0; the current `cdi/job.sh` runs `job_01..04`). It is **gated by env**: it POSTs only when `DROUGHTMAP_HUB_URL` + `DROUGHTMAP_HUB_API_KEY` are set in `cdi/.env`; unset → it skips silently. The pipeline never *probes* the hub to decide — the enable/disable signal is configuration. Auth is an **API key** (`HasApiKey`), never HTTP-status branching: a `400`/`404`/auth error must not be reinterpreted as "module disabled".
 
-**Where CDI output goes:** raster GeoTIFFs always live in **GeoNode** (the pipeline's `job_04` uploads them there regardless of the hub). The push step only syncs **metadata** into the hub's `PublicationGeonode` cache so the read path (`CDIGeonodeAPI.get`) serves it without calling GeoNode live. Module off (or hub unconfigured) → no metadata reaches the hub; the rasters sit in GeoNode, unreferenced. There is one explicit fallback — **when GeoNode itself is down**, the pipeline pushes pre-computed raster values straight to `POST /geonode/publications/{pk}/rasters` so hub reads survive — but that is a deliberate GeoNode-down path, **not** triggered by a push status code. For map downloads the hub streams from GeoNode on demand into `tmp_dir` (see section 3), not a permanent store.
+**Where CDI output goes:** raster GeoTIFFs always live in **GeoNode** (the pipeline's `job_03` uploads them there regardless of the hub). The push step only syncs **metadata** into the hub's `PublicationGeonode` cache so the read path (`CDIGeonodeAPI.get`) serves it without calling GeoNode live. Module off (or hub unconfigured) → no metadata reaches the hub; the rasters sit in GeoNode, unreferenced. There is one explicit fallback — **when GeoNode itself is down**, the pipeline pushes pre-computed raster values straight to `POST /geonode/publications/{pk}/rasters` so hub reads survive — but that is a deliberate GeoNode-down path, **not** triggered by a push status code. For map downloads the hub streams from GeoNode on demand into `tmp_dir` (see section 3), not a permanent store.
 
 > **Honest framing:** for any live-CDI deployment, `geonode` is effectively **core** — a CDI client needs somewhere to put rasters, and that is GeoNode. The module is extracted into its own app for **swappability** (replace GeoNode with another store later) and **testability** (gate it off in `CoreOnlyTestCase`), **not** because a real CDI instance would run with it off. Document it as optional-in-architecture, core-in-practice.
 
@@ -125,7 +125,7 @@ This task was **specified in CDP-0 but built in E2** (this branch). Despite CDP-
 ## 9. References
 
 - [CDP-0](../1-cdi-data-pipeline/CDP-0_port-eswatini-pipeline.md) D-4 + section 3; [EPIC-1](README.md) section 6 module matrix.
-- Eswatini-hub source: `v1_publication/views.py:167` (`CDIGeonodeAPI`), `cdi/src/background-jobs/job_04_upload_to_geonode.sh`, `v1_jobs/job.py:156` (`download_geonode_dataset`).
+- Eswatini-hub source: `v1_publication/views.py:167` (`CDIGeonodeAPI`), `cdi/src/background-jobs/job_03_upload_to_geonode.sh`, `v1_jobs/job.py:156` (`download_geonode_dataset`).
 
 ## 10. Open questions (geonode on/off, surfaced during E2 verification)
 

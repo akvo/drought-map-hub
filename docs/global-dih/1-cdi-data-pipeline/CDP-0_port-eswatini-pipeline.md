@@ -45,7 +45,7 @@ Goal:
 **Measured state of the target (2026-10-12):**
 - `drought-map-hub` has **uncommitted local work**: `.gitignore`, `app/backend/source/country.topojson`, `cdi/config/cdi_project_settings.json` (bounds for **Kenya**), `cdi/src/background-jobs/job_03_run_cdi.sh`, `upload_cdi_to_geonode_job.py`, `CDIMap.js`, `iframe/map/page.js`, `publications_seeder.py`, and an untracked `CLAUDE.md`.
   - **These must be committed or stashed by the owner before the port starts.** The port never overwrites them.
-- **Kenya is outside NDMC's `Southern_Africa` extent** (12–43°E, 18–36°S). After the port, a Kenya instance gets **no CDI in `ndmc` mode** until in-house mode (CDP-1 → CDP-6) lands. See D-2.
+- **Kenya is outside NDMC's `Southern_Africa` extent** (12–43°E, 18–36°S). NDMC never published maps for it, so after the port a Kenya instance gets **no CDI** until the in-house pipeline (CDP-1 → CDP-6) lands. See D-2.
 
 ---
 
@@ -189,7 +189,7 @@ A wholesale copy would break all of it.
 
 Keeping it means maintaining two pipelines to postpone a gap that CDP-1 → CDP-6 closes anyway.
 
-**Impact**: non-Southern-Africa instances (Kenya) have no CDI between the port and in-house mode going live.
+**Impact**: non-Southern-Africa instances (Kenya) have no CDI between the port and the in-house pipeline going live.
 
 ### D-3: Keep the old GeoNode categories alongside the new ones
 **Rationale**: existing instances have published `lst-raster-map`/`ndvi-raster-map` layers that the public "browse" and "compare" pages may still link to.

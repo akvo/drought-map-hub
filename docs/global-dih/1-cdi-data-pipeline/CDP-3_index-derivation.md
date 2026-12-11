@@ -164,7 +164,7 @@ python cdi/src/cdi-scripts/derive_indices.py --param {spi|sm|evi2|esi|all} --fro
 ## 7. Compatibility & Migration
 
 ### Backward Compatibility
-- [ ] NDMC mode does not call this task.
+- [ ] The CDP-5 validation harness does not call this task (it compares against ready-made NDMC maps, not raw indices).
 
 ### Seeder/CLI Compatibility
 - [ ] New CLI: `derive_indices.py`.

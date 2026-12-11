@@ -1,0 +1,301 @@
+# -*- coding: utf-8 -*-
+"""Unit tests for CDP-1 raw fetch (§9 Unit row).
+
+Covers the pure logic (month-gap detection at start/middle/end, bbox padding,
+antimeridian split, VIIRS sensor-by-date, output paths) and the thin network
+seams with HTTP mocked by monkeypatching `requests` (§9). The atomic-write
+"no partial file on failure" case mocks `netCDF4` so it needs no heavy deps.
+
+No real network, no credentials, no numpy/rasterio/netCDF4 required.
+"""
+import os
+import sys
+import types
+
+import pytest
+
+CDI_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if CDI_SCRIPTS not in sys.path:
+    sys.path.insert(0, CDI_SCRIPTS)
+
+from libs import fetch_sources as fs  # noqa: E402
+from libs.fetch_sources import Bounds  # noqa: E402
+
+ESWATINI = Bounds(n_lat=-25.675, s_lat=-27.825, w_lon=30.675, e_lon=32.825)
+
+
+# --- month range + gap detection -------------------------------------------
+
+def test_month_range_wraps_year_and_is_inclusive():
+    assert fs.month_range("2022-11", "2023-02") == [
+        (2022, 11), (2022, 12), (2023, 1), (2023, 2)]
+
+
+def test_month_range_rejects_reversed_and_bad_month():
+    with pytest.raises(ValueError):
+        fs.month_range("2023-05", "2023-01")
+    with pytest.raises(ValueError):
+        fs.month_range("2023-00", "2023-05")
+
+
+def test_missing_months_detects_gaps_at_start_middle_end(tmp_path):
+    months = [(2020, m) for m in range(1, 7)]  # Jan..Jun
+    # Present: Feb, Mar, May -> gaps at start (Jan), middle (Apr), end (Jun)
+    for y, m in [(2020, 2), (2020, 3), (2020, 5)]:
+        p = fs.output_path(tmp_path, "spi", "x", y, m)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("data")
+    missing = fs.missing_months(tmp_path, "spi", "x", months)
+    assert missing == [(2020, 1), (2020, 4), (2020, 6)]
+
+
+def test_missing_months_treats_empty_file_as_absent(tmp_path):
+    p = fs.output_path(tmp_path, "spi", "x", 2020, 1)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("")  # zero bytes => not done
+    assert fs.missing_months(tmp_path, "spi", "x", [(2020, 1)]) == [(2020, 1)]
+
+
+def test_missing_months_evi2_needs_both_overlap_sensors(tmp_path):
+    # 2020-06 is in the overlap => needs BOTH sensors present to be "done".
+    only_primary = fs.output_path(tmp_path, "evi2", "x", 2020, 6, "VNP13A3")
+    only_primary.parent.mkdir(parents=True, exist_ok=True)
+    only_primary.write_text("data")
+    assert fs.missing_months(tmp_path, "evi2", "x", [(2020, 6)]) == [(2020, 6)]
+    fs.output_path(tmp_path, "evi2", "x", 2020, 6, "VJ113A3").write_text("data")
+    assert fs.missing_months(tmp_path, "evi2", "x", [(2020, 6)]) == []
+
+
+# --- bbox padding + antimeridian --------------------------------------------
+
+def test_bbox_padding_expands_every_side():
+    p = ESWATINI.padded()
+    assert (p.n_lat, p.s_lat, p.w_lon, p.e_lon) == (
+        -25.175, -28.325, 30.175, 33.325)
+
+
+def test_non_crossing_box_is_unchanged_by_split():
+    assert not ESWATINI.crosses_antimeridian()
+    assert ESWATINI.split() == [ESWATINI]
+
+
+def test_antimeridian_box_splits_into_two():
+    fiji = Bounds(n_lat=-12.0, s_lat=-21.0, w_lon=177.0, e_lon=-178.0)
+    assert fiji.crosses_antimeridian()
+    west, east = fiji.split()
+    assert west.w_lon == 177.0 and west.e_lon == 180.0
+    assert east.w_lon == -180.0 and east.e_lon == -178.0
+
+
+# --- VIIRS sensor selection by date (D-4) -----------------------------------
+
+@pytest.mark.parametrize("ym,expected", [
+    ((2015, 6), ["VNP13A3"]),                 # before the overlap
+    ((2018, 1), ["VNP13A3", "VJ113A3"]),      # overlap start
+    ((2026, 10), ["VNP13A3", "VJ113A3"]),     # cutover month, still both
+    ((2026, 11), ["VJ113A3"]),                # after cutover
+    ((2030, 1), ["VJ113A3"]),
+])
+def test_viirs_sensor_selection(ym, expected):
+    assert fs.viirs_sensors_for(*ym) == expected
+
+
+def test_output_path_adds_sensor_suffix(tmp_path):
+    assert fs.output_path(tmp_path, "spi", "eswatini", 2016, 2).name == \
+        "spi_eswatini_201602.nc"
+    assert fs.output_path(tmp_path, "evi2", "eswatini", 2020, 6, "VJ113A3").name \
+        == "evi2_eswatini_202006_VJ113A3.nc"
+
+
+# --- atomic write: no partial file on failure (netCDF4 mocked) --------------
+
+def _fake_netcdf4(raises: bool):
+    mod = types.ModuleType("netCDF4")
+
+    class _Dataset:
+        def __init__(self, *_a, **_k):
+            if raises:
+                raise OSError("not a valid NetCDF file")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    mod.Dataset = _Dataset
+    return mod
+
+
+def test_finalize_atomic_removes_tmp_when_validation_fails(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "netCDF4", _fake_netcdf4(raises=True))
+    tmp = tmp_path / "x.nc.tmp"
+    out = tmp_path / "x.nc"
+    tmp.write_text("garbage")
+    with pytest.raises(OSError):
+        fs.finalize_atomic(tmp, out)
+    assert not tmp.exists(), "bad tmp must be removed"
+    assert not out.exists(), "no partial output must be left"
+
+
+def test_finalize_atomic_renames_when_valid(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "netCDF4", _fake_netcdf4(raises=False))
+    tmp = tmp_path / "x.nc.tmp"
+    out = tmp_path / "x.nc"
+    tmp.write_text("ok")
+    assert fs.finalize_atomic(tmp, out) == out
+    assert out.exists() and not tmp.exists()
+
+
+# --- host allow-list + HTTP seams (requests mocked) -------------------------
+
+def test_check_host_rejects_unknown_and_accepts_known():
+    with pytest.raises(SystemExit):
+        fs._check_host("https://evil.example.com/data.h5")
+    # A configured host passes (CHIRPS default host).
+    fs._check_host("https://data.chc.ucsb.edu/products/whatever.cog")
+
+
+class _Resp:
+    def __init__(self, *, json_data=None, url="https://cmr.earthdata.nasa.gov/x",
+                 chunks=(b"abc",)):
+        self._json = json_data or {}
+        self.url = url
+        self._chunks = chunks
+
+    def json(self):
+        return self._json
+
+    def raise_for_status(self):
+        pass
+
+    def iter_content(self, chunk_size=0):
+        return iter(self._chunks)
+
+
+def test_cmr_latest_granule_returns_h5_link(monkeypatch):
+    feed = {"feed": {"entry": [{"links": [
+        {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/x.xml"},
+        {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/granule.h5"},
+    ]}]}}
+    monkeypatch.setattr(fs, "source_env", lambda k: "https://cmr.earthdata.nasa.gov/search/granules.json")
+    import requests
+    monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp(json_data=feed))
+    url = fs._cmr_latest_granule("VNP13A3", 2020, 6, ESWATINI)
+    assert url.endswith("granule.h5")
+
+
+def test_cmr_latest_granule_raises_when_no_granule(monkeypatch):
+    import requests
+    monkeypatch.setattr(requests, "get",
+                        lambda *a, **k: _Resp(json_data={"feed": {"entry": []}}))
+    with pytest.raises(fs.SourceNotAvailable):
+        fs._cmr_latest_granule("VNP13A3", 2020, 6, ESWATINI)
+
+
+def test_earthdata_download_refuses_offlist_redirect(tmp_path, monkeypatch):
+    monkeypatch.setenv("EARTHDATA_USERNAME", "u")
+    monkeypatch.setenv("EARTHDATA_PASSWORD", "p")
+
+    class _Sess:
+        auth = None
+
+        def get(self, *a, **k):
+            return _Resp(url="https://evil.example.com/redirected.h5")
+
+    import requests
+    monkeypatch.setattr(requests, "Session", lambda: _Sess())
+    with pytest.raises(SystemExit):
+        fs._earthdata_download("https://data.lpdaac.earthdatacloud.nasa.gov/g.h5",
+                               tmp_path / "out.h5")
+
+
+def test_earthdata_download_writes_bytes_on_allowed_host(tmp_path, monkeypatch):
+    monkeypatch.setenv("EARTHDATA_USERNAME", "u")
+    monkeypatch.setenv("EARTHDATA_PASSWORD", "p")
+
+    class _Sess:
+        auth = None
+
+        def get(self, *a, **k):
+            return _Resp(url="https://data.lpdaac.earthdatacloud.nasa.gov/g.h5",
+                         chunks=(b"he", b"llo"))
+
+    import requests
+    monkeypatch.setattr(requests, "Session", lambda: _Sess())
+    out = tmp_path / "out.h5"
+    fs._earthdata_download("https://data.lpdaac.earthdatacloud.nasa.gov/g.h5", out)
+    assert out.read_bytes() == b"hello"
+
+
+def test_pick_evi2_subdataset_matches_field_not_grid():
+    subs = [
+        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data Fields/1 km monthly NDVI',
+        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data Fields/1 km monthly EVI2',
+        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data Fields/1 km monthly pixel reliability',
+    ]
+    assert fs._pick_evi2_subdataset(subs).endswith("1 km monthly EVI2")
+
+
+def test_pick_evi2_subdataset_raises_when_absent():
+    with pytest.raises(RuntimeError):
+        fs._pick_evi2_subdataset(['HDF5:"f.h5"://x/Data Fields/1 km monthly NDVI'])
+
+
+def test_earthdata_download_accepts_cloudfront_redirect(tmp_path, monkeypatch):
+    # LP DAAC redirects the granule to its CloudFront CDN after URS auth.
+    monkeypatch.setenv("EARTHDATA_USERNAME", "u")
+    monkeypatch.setenv("EARTHDATA_PASSWORD", "p")
+
+    class _Sess:
+        auth = None
+
+        def get(self, *a, **k):
+            return _Resp(url="https://d1nklfio7vscoe.cloudfront.net/g.h5",
+                         chunks=(b"he", b"llo"))
+
+    import requests
+    monkeypatch.setattr(requests, "Session", lambda: _Sess())
+    out = tmp_path / "out.h5"
+    fs._earthdata_download("https://data.lpdaac.earthdatacloud.nasa.gov/g.h5", out)
+    assert out.read_bytes() == b"hello"
+
+
+# --- fetch_raw ESI year-batching (D-3: one CDS request per year) ------------
+
+def test_run_esi_batches_one_request_per_year(monkeypatch):
+    import fetch_raw as fr
+
+    calls = []
+
+    def fake_year(year, months, bounds, raw_dir, region):
+        calls.append((year, sorted(months)))
+        return [fr.Path(f"esi_x_{year}{m:02d}.nc") for m in sorted(months)]
+
+    monkeypatch.setattr(fr, "fetch_era5land_year", fake_year)
+    monkeypatch.setattr(fr, "BOUNDS", None, raising=False)
+    monkeypatch.setattr(fr, "REGION", "x", raising=False)
+
+    todo = [(2024, 11), (2024, 12), (2025, 1), (2025, 2)]
+    failures = fr._run_esi(todo)
+
+    assert calls == [(2024, [11, 12]), (2025, [1, 2])]
+    assert failures == []
+
+
+def test_run_per_month_skips_not_available(monkeypatch):
+    # A not-yet-published month is a warned skip, not a failure (exit 0).
+    import fetch_raw as fr
+
+    def not_published(y, m, bounds, out, sensor=None):
+        raise fs.SourceNotAvailable("nope")
+
+    monkeypatch.setitem(fr.PROVIDERS, "chirps", not_published)
+    monkeypatch.setattr(fr, "BOUNDS", None, raising=False)
+    monkeypatch.setattr(fr, "REGION", "x", raising=False)
+
+    failures = fr._run_per_month("spi", [(2026, 11), (2026, 12)])
+    assert failures == []

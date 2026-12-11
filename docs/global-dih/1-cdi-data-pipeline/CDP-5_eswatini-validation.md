@@ -10,6 +10,8 @@
 
 > **CDP-S is the throwaway precursor of this task, and it passed (2026-12-07, GO):** a 2-layer laptop check (ESI r 0.87, SPI r 0.96 on CHIRPS v3.0) against NDMC's published Eswatini files. This task is the full 4-layer, production-pipeline version of that comparison (cell / Inkhundla / D-class). See [CDP-S](CDP-S_sources-math-spike.md) → [spike REPORT](../../../spike/REPORT.md).
 
+> **Home:** this validation harness lives in `cdi/src/validation/` — a sibling of `background-jobs/` and `cdi-scripts/` (D-8 / CDP-1). It downloads NDMC's published reference files itself and compares them to the in-house output; the pipeline proper contains no NDMC code.
+
 ---
 
 ## 1. Context & Problem Statement
@@ -168,7 +170,7 @@ These are the same cut-offs as the hub's `get_category()` (`backend/api/v1/v1_pu
 ## 7. Compatibility & Migration
 
 ### Backward Compatibility
-- [ ] Read-only. Production NDMC mode is untouched.
+- [ ] Read-only. It does not alter the pipeline — it only reads the in-house output and NDMC's published files to compare.
 
 ### Seeder/CLI Compatibility
 - [ ] New CLI: `compare_ndmc.py`.

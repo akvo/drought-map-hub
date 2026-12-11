@@ -306,7 +306,7 @@ EARTHDATA_PASSWORD="${EARTHDATA_PASSWORD}"
 GEONODE_URL="${GEONODE_URL:-$GEONODE_DOMAIN}"
 GEONODE_USERNAME="${GEONODE_USERNAME:-admin}"
 GEONODE_PASSWORD="${GEONODE_PASSWORD:-yourgeonodepassword}"
-# CDI->hub metadata push (job_05_sync_to_portal). URL = the hub BACKEND
+# CDI->hub metadata push (job_04_sync_to_portal). URL = the hub BACKEND
 # (dev: http://<host>:8000; prod: same domain via traefik). The key must
 # equal app/.env X_API_KEY. Leave unset to skip the push entirely.
 DROUGHTMAP_HUB_URL="${DROUGHT_HUB_DOMAIN}"
