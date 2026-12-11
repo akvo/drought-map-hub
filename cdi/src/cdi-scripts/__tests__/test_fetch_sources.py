@@ -228,6 +228,23 @@ def test_earthdata_download_writes_bytes_on_allowed_host(tmp_path, monkeypatch):
     assert out.read_bytes() == b"hello"
 
 
+def test_pick_evi2_subdataset_matches_field_not_grid():
+    subs = [
+        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data Fields/1 km monthly NDVI',
+        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data Fields/1 km monthly EVI2',
+        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data Fields/1 km monthly pixel reliability',
+    ]
+    assert fs._pick_evi2_subdataset(subs).endswith("1 km monthly EVI2")
+
+
+def test_pick_evi2_subdataset_raises_when_absent():
+    with pytest.raises(RuntimeError):
+        fs._pick_evi2_subdataset(['HDF5:"f.h5"://x/Data Fields/1 km monthly NDVI'])
+
+
 def test_earthdata_download_accepts_cloudfront_redirect(tmp_path, monkeypatch):
     # LP DAAC redirects the granule to its CloudFront CDN after URS auth.
     monkeypatch.setenv("EARTHDATA_USERNAME", "u")

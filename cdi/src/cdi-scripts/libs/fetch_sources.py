@@ -398,6 +398,16 @@ def fetch_fldas(year: int, month: int, bounds: Bounds, out: Path,
     })
 
 
+def _pick_evi2_subdataset(subdatasets: "list[str]") -> str:
+    """The EVI2 layer among an HDF-EOS granule's subdatasets. The VI grid name
+    differs across VIIRS products (NPP_Grid_* for VNP13A3, VIIRS_Grid_* for
+    VJ113A3), so match on the field name, not a hardcoded grid path."""
+    for sds in subdatasets:
+        if sds.rstrip().endswith("EVI2"):
+            return sds
+    raise RuntimeError(f"no EVI2 subdataset in granule; found {subdatasets}")
+
+
 def fetch_viirs(year: int, month: int, bounds: Bounds, out: Path,
                 sensor: str) -> Path:
     """VIIRS EVI2 for one sensor, by tile (CMR granule search → tile download →
@@ -415,9 +425,10 @@ def fetch_viirs(year: int, month: int, bounds: Bounds, out: Path,
     out.parent.mkdir(parents=True, exist_ok=True)
     _earthdata_download(granule_url, raw_tile)
     try:
-        # Keep only the EVI2 + pixel-reliability subdatasets (D-1 pruning).
-        evi2_sds = (f'HDF5:"{raw_tile}"://HDFEOS/GRIDS/'
-                    'NPP_Grid_monthly_VI_1km/Data Fields/1 km monthly EVI2')
+        # Discover the EVI2 subdataset from the file (D-1 pruning keeps EVI2
+        # only); the grid name varies across VIIRS products, so do not hardcode.
+        with rasterio.open(str(raw_tile)) as container:
+            evi2_sds = _pick_evi2_subdataset(container.subdatasets)
         with rasterio.open(evi2_sds) as src:
             arr = src.read(1).astype("float64")
             t = src.transform
