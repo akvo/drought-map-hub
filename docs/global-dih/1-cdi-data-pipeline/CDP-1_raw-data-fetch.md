@@ -56,7 +56,7 @@ Goal:
 - [ ] VIIRS is fetched by tile. Only the EVI2 and QC layers are kept, and the raw tile is deleted after extraction.
 - [ ] The bbox is padded by 0.5° on each side so that CDP-2's regridding has neighbours at the edges.
 - [ ] Writes are atomic: download to `*.tmp`, validate it opens, then rename.
-- [ ] Failed requests retry 3 times with exponential backoff. A month that still fails is listed in the run summary, and the run exits non-zero.
+- [ ] Failed requests retry 3 times with exponential backoff. A month that still fails for a real reason (network/auth/corrupt) is listed in the run summary and the run exits non-zero. A month the provider has not published yet (a trailing-edge 404 / empty search) is reported as a skip, not a failure (D-9).
 - [ ] The EVI2 sensor is chosen by date: VNP13A3 up to and including 2026-10, and VJ113A3 after that. For the 2018-01 → 2026-10 overlap, **both** sensors are fetched so CDP-3 can measure the bias between them.
 - [ ] A bbox that crosses the antimeridian (`w_lon > e_lon`, e.g. Fiji) is split into two requests and joined. This uses CDP-2's `split_bounds()`.
 - [ ] A full 40-year Eswatini fetch of SPI, SM and ESI, plus 14 years of EVI2, transfers less than 6 GB, nearly all of it VIIRS tiles.
@@ -111,7 +111,7 @@ input_data/raw/fetch_log.json
 ```bash
 python cdi/src/cdi-scripts/fetch_raw.py --param {spi|sm|esi|evi2|all} \
        --from YYYY-MM --to YYYY-MM [--force] [--dry-run]
-# exit 0 = all months present; exit 1 = one or more months failed (listed)
+# exit 0 = every month present or not-yet-published (skipped); exit 1 = a real failure (listed)
 ```
 
 ### Provider functions (one module, a plain dict, no registry class)
@@ -197,7 +197,7 @@ def fetch_era5land_year(year: int, months: list[int], bounds: Bounds,
 - `env.example` gains the in-house source vars (e.g. `CHIRPS_URL_TEMPLATE`, `CHIRPS_VERSION`, `FLDAS_URL_TEMPLATE`, `ERA5_DATASET`, `ERA5_VARIABLES`, `VIIRS_CMR_URL`) alongside the existing `DOWNLOAD_NDMC_*` and `ECMWF_*` (the CDS endpoint reuses the existing `ECMWF_API_URL`, not a new var). `EARTHDATA_USERNAME/PASSWORD` are added (CDP-1 §7).
 - The §3 `sources` block below, sketched as JSON, is **superseded by these env vars** — it remains only as a readable description of the fields each provider needs.
 - **Remove a layer** = set its weight to `0` in `cdi_project_settings.conf` ([EPIC-2 D-7](cdi-inhouse-percentiles.md#5-decision-log)), not by deleting a URL.
-- **Allow-list (§8) is derived from the configured endpoints**: the resolved (post-redirect) host must match the configured provider host; a redirect to any other host is refused. One source of truth, no SSRF hole.
+- **Allow-list (§8) is derived from the configured endpoints**: the resolved (post-redirect) host must match a configured provider host, plus the LP DAAC delivery CDN (`*.cloudfront.net`) that an authenticated Earthdata download redirects to; a redirect to any other host is refused. One source of truth, no SSRF hole.
 
 ### D-7: Fetch is idempotent and resumable at month granularity, not within a file
 **Decision**: a run resumes by **skipping months already on disk and fetching only the missing ones**. There is no byte-level (HTTP range) resume inside a single file — a partial download is discarded and that month is re-fetched whole.
@@ -205,7 +205,7 @@ def fetch_era5land_year(year: int, months: list[int], bounds: Bounds,
 **Rationale**:
 - **Month-level resume is the one that matters.** A 40-year backfill is thousands of monthly files; if a run dies at month 300 of 480, re-running must pick up at 301, not restart. That is covered by gap detection (UAC, §2) + the `fetch_log.json` state file.
 - **Atomic writes make resume safe.** Download to `*.tmp`, validate it opens, then rename (D-1/§2). A run killed mid-write never leaves a half-file that looks complete, and a stale `*.tmp` is simply ignored/overwritten on the next run, so no cleanup step is needed.
-- **Failures are explicit, not silent.** Each month retries 3× with exponential backoff; months that still fail are listed in the run summary and the run exits non-zero, so the operator knows exactly what to re-run.
+- **Failures are explicit, not silent.** Each month retries 3× with exponential backoff; months that still fail for a real reason are listed in the run summary and the run exits non-zero, so the operator knows exactly what to re-run. Months the provider has not published yet are skipped, not failed (D-9).
 - **Within-file byte resume is not worth it.** The files are tiny — CHIRPS is a windowed read, FLDAS ~45 KB, ERA5-Land ~35 KB; the largest is a VIIRS tile (~27 MB), still cheap to redo. HTTP range resume would add complexity and per-provider edge cases for no real gain.
 
 **Impact**:
@@ -230,13 +230,28 @@ def fetch_era5land_year(year: int, months: list[int], bounds: Bounds,
 - [CDP-6](CDP-6_pipeline-integration.md) no longer "formalises a switch" — the pipeline carries no NDMC download at all; NDMC-reference fetching belongs to the CDP-5 harness in `cdi/src/validation/`.
 - Supersedes the earlier `PERCENTILE_SOURCE` framing in D-5's Impact.
 
+### D-9: A month the provider has not published yet is a skip, not a failure
+**Options**:
+1. Any month that does not download is a failure (retry, list, exit 1).
+2. Distinguish "the provider has no data for this month yet" from a real error, and treat the former as a skip.
+
+**Decision**: 2. When a source legitimately has no data for a requested month — a trailing-edge 404 (CHIRPS COG) or an empty CMR search (VIIRS) — the adapter raises a `SourceNotAvailable` sentinel that `fetch_raw.py` reports as a warned **skip**: not retried, not counted as a failure, no non-zero exit. Real errors (network, auth, corrupt data) are unchanged — retried, listed, exit 1.
+
+**Rationale**:
+- In `recent` mode the requested window runs to the current month, but the newest 1–2 months are usually unpublished (CHIRPS v3 and VIIRS both lag), so treating that as a failure made every routine run exit 1.
+- ERA5-Land already behaved this way — CDS simply returns the months it has — so this aligns the other sources with it.
+
+**Impact**:
+- `job.sh` no longer reports "raw fetch had failures" for a routine trailing-edge gap; downstream steps run on whatever months are present (STEP_0100 already tolerates missing months).
+- Added during implementation and validated on a live Namibia run (all four indices fetched, derived, uploaded and synced; the only skips were the current/next unpublished months).
+
 ---
 
 ## Implementation steps
 
 1. Add the in-house source vars to `env.example` (D-6): `CHIRPS_URL_TEMPLATE`/`CHIRPS_VERSION`, `FLDAS_URL_TEMPLATE`, `ERA5_DATASET`/`ERA5_VARIABLES` (CDS endpoint reuses `ECMWF_API_URL`), `VIIRS_CMR_URL`, plus `EARTHDATA_USERNAME/PASSWORD`. → verify: code reads each via `os.environ.get(NAME, DEFAULT)`; no existing pipeline files are overwritten.
 2. Implement the provider functions in one module: a plain `PROVIDERS` dict for the three per-month providers (`chirps`/`opendap`/`lpdaac`) plus `fetch_era5land_year()` for ESI (year-batched, D-3); the VIIRS sensor-for-date-range cutover lives in code (D-6). → verify: unit test each provider against a mocked response writes a `.nc` with bbox + 0.5° margin and the required attrs.
-3. `fetch_raw.py` CLI (`--param/--from/--to/--force/--dry-run`), writing `input_data/raw/{PARAM}/…` + `fetch_log.json`, idempotent + month-resumable with atomic writes (D-7). → verify: `--dry-run` lists months; a re-run skips present months and fetches only missing ones; exit 1 when a month fails (listed).
+3. `fetch_raw.py` CLI (`--param/--from/--to/--force/--dry-run`), writing `input_data/raw/{PARAM}/…` + `fetch_log.json`, idempotent + month-resumable with atomic writes (D-7). → verify: `--dry-run` lists months; a re-run skips present months and fetches only missing ones; exit 1 on a real failure (listed), while a not-yet-published month is skipped (D-9).
 4. ERA5-Land one request per **year**; VIIRS fetches both sensors during overlap. → verify: a 2-year ESI fetch issues 2 CDS requests; a VIIRS overlap month pulls both VNP13A3 + VJ113A3.
 5. Shell wrapper `background-jobs/job_01_fetch-raw.sh` (D-5): activate the Python env and run `fetch_raw.py`, like `job_02_run_cdi.sh`; wire `job.sh` to call it as the sole acquisition step, replacing the old NDMC download (D-8). → verify: `job.sh` runs the raw fetch for any configured region; no NDMC download in the run path.
 
@@ -269,7 +284,7 @@ def fetch_era5land_year(year: int, months: list[int], bounds: Bounds,
 
 - [ ] Credentials come from the environment only. The netrc is mode 600 in a temp dir, removed in a `finally` block.
 - [ ] They are never passed on argv and never logged. `cdsapi` logging is muted, as in the hub's `fetch_agera5_observations`.
-- [ ] Hosts are allow-listed, **derived from the configured source endpoints** (D-6): the resolved (post-redirect) host of every fetch must match the host of its configured URL. With today's endpoints that set is `data.chc.ucsb.edu`, `opendap.earthdata.nasa.gov`, `data.lpdaac.earthdatacloud.nasa.gov`, `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, `cds.climate.copernicus.eu`. Redirects to any other host are refused.
+- [ ] Hosts are allow-listed, **derived from the configured source endpoints** (D-6): the resolved (post-redirect) host of every fetch must match the host of its configured URL. With today's endpoints that set is `data.chc.ucsb.edu`, `opendap.earthdata.nasa.gov`, `data.lpdaac.earthdatacloud.nasa.gov`, `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, `cds.climate.copernicus.eu`, plus the LP DAAC delivery CDN `*.cloudfront.net` that the authenticated VIIRS download redirects to (no credentials are sent there — the netrc is scoped to `urs.earthdata.nasa.gov`). Redirects to any other host are refused.
 
 ---
 

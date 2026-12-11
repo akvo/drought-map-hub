@@ -91,7 +91,7 @@ In-house pipeline inputs (full detail in [CDP-1](1-cdi-data-pipeline/CDP-1_raw-d
 | **EVI2** (vegetation) | VIIRS · LP DAAC `data.lpdaac.earthdatacloud.nasa.gov` (granules via `cmr.earthdata.nasa.gov`) | `VNP13A3.002` → `VJ113A3.002`; layer `1 km monthly EVI2` + reliability | Earthdata | 2012 → / 2018 → |
 | **NDMC reference** (`ndmc` mode + CDP-5 validation) | NDMC · `droughtcenter.unl.edu` | `/Outgoing/Regional_Percentiles/Southern_Africa/` | none | 2012 → (Southern Africa only) |
 
-Host allow-list (CDP-1 section 8): `data.chc.ucsb.edu`, `opendap.earthdata.nasa.gov`, `data.lpdaac.earthdatacloud.nasa.gov`, `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, `cds.climate.copernicus.eu`.
+Host allow-list (CDP-1 section 8): `data.chc.ucsb.edu`, `opendap.earthdata.nasa.gov`, `data.lpdaac.earthdatacloud.nasa.gov`, `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, `cds.climate.copernicus.eu`, plus the LP DAAC delivery CDN `*.cloudfront.net` (authenticated VIIRS redirect; no credentials sent there).
 
 ---
 
