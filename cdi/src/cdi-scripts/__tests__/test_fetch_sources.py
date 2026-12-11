@@ -228,6 +228,25 @@ def test_earthdata_download_writes_bytes_on_allowed_host(tmp_path, monkeypatch):
     assert out.read_bytes() == b"hello"
 
 
+def test_earthdata_download_accepts_cloudfront_redirect(tmp_path, monkeypatch):
+    # LP DAAC redirects the granule to its CloudFront CDN after URS auth.
+    monkeypatch.setenv("EARTHDATA_USERNAME", "u")
+    monkeypatch.setenv("EARTHDATA_PASSWORD", "p")
+
+    class _Sess:
+        auth = None
+
+        def get(self, *a, **k):
+            return _Resp(url="https://d1nklfio7vscoe.cloudfront.net/g.h5",
+                         chunks=(b"he", b"llo"))
+
+    import requests
+    monkeypatch.setattr(requests, "Session", lambda: _Sess())
+    out = tmp_path / "out.h5"
+    fs._earthdata_download("https://data.lpdaac.earthdatacloud.nasa.gov/g.h5", out)
+    assert out.read_bytes() == b"hello"
+
+
 # --- fetch_raw ESI year-batching (D-3: one CDS request per year) ------------
 
 def test_run_esi_batches_one_request_per_year(monkeypatch):

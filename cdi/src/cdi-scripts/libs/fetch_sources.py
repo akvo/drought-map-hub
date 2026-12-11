@@ -477,12 +477,22 @@ def _require_env(name: str) -> str:
     return val
 
 
+# LP DAAC cloud delivers the granule bytes from a CloudFront distribution whose
+# subdomain rotates (e.g. d1nklfio7vscoe.cloudfront.net), reached only via an
+# authenticated redirect from the LP DAAC host; no credentials are sent there
+# (netrc is scoped to urs.earthdata.nasa.gov).
+# ponytail: trust the whole .cloudfront.net suffix; pin the exact distribution
+# only if the delivery CDN ever needs it.
+_ALLOWED_HOST_SUFFIXES = (".cloudfront.net",)
+
+
 def _check_host(url: str) -> None:
     """Refuse a URL whose host is not in the derived allow-list (§8/D-6)."""
     from urllib.parse import urlparse
     host = urlparse(url).hostname
-    if host not in allowed_hosts():
-        raise SystemExit(f"refusing fetch from non-allow-listed host: {host}")
+    if host in allowed_hosts() or (host and host.endswith(_ALLOWED_HOST_SUFFIXES)):
+        return
+    raise SystemExit(f"refusing fetch from non-allow-listed host: {host}")
 
 
 def _fldas_constraint(bounds: Bounds) -> str:
