@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ReactCompareSlider } from "react-compare-slider";
 import { feature } from "topojson-client";
+import { unwrapAntimeridian } from "@/lib/geo";
 import {
   DEFAULT_CENTER,
   DROUGHT_CATEGORY_COLOR,
@@ -192,7 +193,10 @@ const asFeatureCollection = (data) => {
     return data;
   }
   const objectKey = Object.keys(data.objects || {})[0];
-  return objectKey ? feature(data, data.objects[objectKey]) : null;
+  if (!objectKey) {
+    return null;
+  }
+  return unwrapAntimeridian(feature(data, data.objects[objectKey]));
 };
 
 const VectorLayer = ({ layer }) => {

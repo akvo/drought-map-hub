@@ -14,7 +14,7 @@ import {
 import { Button, Form, Space, InputNumber, Divider, Flex } from "antd";
 import { useAppContext, useAppDispatch } from "@/context/AppContextProvider";
 import { indexedDBStorage, setupApiFormData } from "@/lib";
-import * as turf from "@turf/turf";
+import { calculateBoundingBox, toLeafletBounds } from "@/lib/geo";
 import DynamicMap from "@/components/Map/DynamicMap";
 
 const { useForm } = Form;
@@ -28,11 +28,9 @@ const BoundingBoxLayer = ({
     return null;
   }
 
-  // Convert bounding box [west, south, east, north] to Leaflet bounds [[south, west], [north, east]]
-  const bounds = [
-    [boundingBox[1], boundingBox[0]], // [south, west]
-    [boundingBox[3], boundingBox[2]], // [north, east]
-  ];
+  // Convert bounding box [west, south, east, north] to Leaflet bounds.
+  // Antimeridian-aware: a crossing box (west > east) is unwrapped past 180°.
+  const bounds = toLeafletBounds(boundingBox);
 
   const tooltipContent = `
     North: ${boundingBox[3].toFixed(6)}°
@@ -139,6 +137,8 @@ const EditableCorners = ({ boundingBox, onBoundingBoxChange }) => {
     [boundingBox, onBoundingBoxChange],
   );
 
+  // EditableCorners only renders for non-crossing boxes (edit is disabled when
+  // the box straddles the antimeridian), so west < east always holds here.
   const [west, south, east, north] = boundingBox;
   const icon = createDivIcon();
 
@@ -212,10 +212,7 @@ const MapController = ({ boundingBox, triggerZoom }) => {
     const timeoutId = setTimeout(() => {
       try {
         map.fitBounds(
-          [
-            [boundingBox[1], boundingBox[0]], // [lat, lng] format for Leaflet
-            [boundingBox[3], boundingBox[2]],
-          ],
+          toLeafletBounds(boundingBox), // antimeridian-aware [lat, lng] bounds
           {
             padding: [20, 20], // Add some padding around the bounds
             maxZoom: 10, // Prevent zooming too far in
@@ -324,7 +321,12 @@ const Step2Page = () => {
       }
     }
     try {
-      const bbox = turf.bbox(geoDataToUse);
+      const bbox = calculateBoundingBox(geoDataToUse);
+      if (!bbox) {
+        console.warn("No coordinates in geo data to calculate bounding box");
+        setLoading(false);
+        return;
+      }
       setBoundingBox(bbox);
 
       // Pre-fill the form fields with the bounding box values
@@ -352,6 +354,11 @@ const Step2Page = () => {
       setTriggerZoom(1); // Trigger initial zoom
     }
   }, [loading, boundingBox, triggerZoom]);
+
+  // A box that straddles the antimeridian (east < west). Corner-dragging can't
+  // cross the dateline, so for these the map pans instead and bounds are edited
+  // via the numeric fields below.
+  const isCrossing = Boolean(boundingBox && boundingBox[2] < boundingBox[0]);
 
   return (
     <div>
@@ -389,7 +396,12 @@ const Step2Page = () => {
             <Button
               type={isEditingBounds ? "primary" : "default"}
               onClick={() => setIsEditingBounds(!isEditingBounds)}
-              disabled={!showBoundingBox}
+              disabled={!showBoundingBox || isCrossing}
+              title={
+                isCrossing
+                  ? "This area crosses the antimeridian — pan the map to inspect it and edit the bounds in the fields below."
+                  : undefined
+              }
             >
               {isEditingBounds ? "Stop Editing" : "Edit Bounds"}
             </Button>
@@ -409,7 +421,7 @@ const Step2Page = () => {
             scrollWheelZoom={false}
             center={[0, 0]}
             boundingBox={boundingBox}
-            dragging={false}
+            dragging={isCrossing}
           >
             {() => (
               <>
@@ -431,7 +443,7 @@ const Step2Page = () => {
                   <BoundingBoxLayer
                     boundingBox={boundingBox}
                     onBoundingBoxChange={handleBoundingBoxChange}
-                    isEditable={isEditingBounds}
+                    isEditable={isEditingBounds && !isCrossing}
                   />
                 )}
                 <MapController

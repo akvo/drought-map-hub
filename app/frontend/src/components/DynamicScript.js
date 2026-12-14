@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { feature } from "topojson-client";
 import { useAppDispatch } from "@/context/AppContextProvider";
+import { unwrapAntimeridian } from "@/lib/geo";
 
 const DynamicScript = () => {
   const appDispatch = useAppDispatch();
@@ -11,9 +12,11 @@ const DynamicScript = () => {
       src="/config.js"
       onLoad={() => {
         if (window?.topojson) {
-          const geoData = feature(
-            window.topojson,
-            window.topojson.objects[Object.keys(window.topojson.objects)[0]],
+          const geoData = unwrapAntimeridian(
+            feature(
+              window.topojson,
+              window.topojson.objects[Object.keys(window.topojson.objects)[0]],
+            ),
           );
           appDispatch({
             type: "SET_GEODATA",
