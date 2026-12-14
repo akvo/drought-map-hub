@@ -1,9 +1,17 @@
-"""Sync GeoNode raster metadata to the drought monitoring portal.
+"""Sync raster metadata + per-administration values to the drought portal.
 
-Runs after the GeoTiffs are uploaded to GeoNode: reads back the raster
-resources GeoNode now holds and pushes their metadata to every configured
-hub, which upserts by geonode_id. Each resource is pushed to two hub
-endpoints:
+Two modes, chosen by whether GeoNode is configured (GEONODE_URL):
+
+  - GeoNode mode (GEONODE_URL set): read back the raster resources GeoNode
+    now holds and push their metadata to every hub, keyed by geonode_id. The
+    per-administration values are taken from the sidecar the upload job wrote.
+  - GeoNode-less mode (GEONODE_URL unset): no GeoNode at all. Walk the local
+    GeoTiffs, reduce each to per-administration values, and push them to the
+    hub keyed by (category, year_month). This is the GeoNode-independent path
+    (DIH-1 section 11 / CDP-8): the hub gets everything it needs to build a
+    publication without any external raster store.
+
+In GeoNode mode each resource is pushed to two hub endpoints:
 
   - POST /api/v1/rasters            -> the core Raster asset (authoritative;
                                        present on every hub, geonode module or
@@ -24,9 +32,19 @@ import requests
 
 # Dual import: run both as a script (no package context) and imported in tests.
 try:
-    from .admin_values import ADMIN_VALUES_PATH, load_admin_values
+    from .admin_values import (
+        ADMIN_VALUES_PATH,
+        TOPOJSON_PATH,
+        load_admin_values,
+        reduce_raster_to_admin_values,
+    )
 except ImportError:  # pragma: no cover
-    from admin_values import ADMIN_VALUES_PATH, load_admin_values
+    from admin_values import (
+        ADMIN_VALUES_PATH,
+        TOPOJSON_PATH,
+        load_admin_values,
+        reduce_raster_to_admin_values,
+    )
 
 geonode_url = os.getenv("GEONODE_URL")
 username = os.getenv("GEONODE_USERNAME")
@@ -45,6 +63,17 @@ CATEGORIES = [
     "evi2-raster-map",
     "sm-raster-map",
 ]
+
+# GeoNode-less mode: the local GeoTiffs the pipeline just exported, by index
+# directory. STEP_0303 writes output_data/GeoTiffs/<INDEX>/..._<YYYYMM>.tif.
+GEOTIFFS_DIR = "../../output_data/GeoTiffs"
+INDEX_TO_CATEGORY = {
+    "CDI": "cdi-raster-map",
+    "SPI": "spi-raster-map",
+    "ESI": "esi-raster-map",
+    "EVI2": "evi2-raster-map",
+    "SM": "sm-raster-map",
+}
 
 # Hub payload field -> GeoNode resource field. Optional on both sides; the
 # hub rejects empty strings for its URL fields, so blanks are dropped.
@@ -143,11 +172,19 @@ def build_payload(resource, category):
     return payload
 
 
-def push_publication(payload, target):
-    """Push one resource to one hub. Returns True on success.
+def _payload_label(payload):
+    """Human label for logs: geonode_id if any, else category+year_month."""
+    if payload.get("geonode_id"):
+        return "geonode_id={}".format(payload["geonode_id"])
+    return "{}@{}".format(payload.get("category"), payload.get("year_month"))
 
-    The core Raster endpoint is authoritative; the GeoNode cache endpoint is
-    best-effort (a 404 means the geonode module is off on that hub).
+
+def push_publication(payload, target, include_geonode_cache=True):
+    """Push one raster to one hub. Returns True on success.
+
+    The core Raster endpoint is authoritative. The GeoNode cache endpoint is
+    best-effort (a 404 means the geonode module is off) and is skipped in
+    GeoNode-less mode, where there is no GeoNode metadata to cache.
     """
     url, api_key = target
     headers = {"X-API-Key": api_key}
@@ -162,10 +199,12 @@ def push_publication(payload, target):
     if res.status_code not in (200, 201):
         print(
             f"Raster push to {url} failed for "
-            f"geonode_id={payload['geonode_id']}: "
-            f"{res.status_code} {res.text}"
+            f"{_payload_label(payload)}: {res.status_code} {res.text}"
         )
         return False
+
+    if not include_geonode_cache:
+        return True
 
     gn = requests.post(
         f"{url}/api/v1/geonode/publications",
@@ -177,8 +216,7 @@ def push_publication(payload, target):
     if gn.status_code not in (200, 201, 404):
         print(
             f"GeoNode cache push to {url} failed for "
-            f"geonode_id={payload['geonode_id']}: "
-            f"{gn.status_code} {gn.text}"
+            f"{_payload_label(payload)}: {gn.status_code} {gn.text}"
         )
     return True
 
@@ -224,6 +262,77 @@ def sync_category(category, targets):
     return synced, failed
 
 
+def build_local_payload(tif_path, category):
+    """GeoNode-less payload for one local GeoTIFF: metadata + reduced values.
+
+    year_month comes from the ``..._<YYYYMM>.tif`` suffix; returns None if it
+    cannot be parsed. Values are omitted (and the gap logged loudly) when no
+    boundaries file is present - without them the hub cannot build a
+    publication, so this must not pass silently.
+    """
+    stem = os.path.basename(tif_path)[:-len(".tif")]
+    ym_part = stem.split("_")[-1]
+    try:
+        year_month = datetime.strptime(ym_part, "%Y%m").date()
+    except ValueError:
+        print(f"Skipping {stem}: no YYYYMM suffix")
+        return None
+
+    payload = {
+        "category": category,
+        "title": stem,
+        "year_month": year_month.replace(day=1).isoformat(),
+    }
+    if os.path.exists(TOPOJSON_PATH):
+        try:
+            payload["values"] = reduce_raster_to_admin_values(
+                tif_path, TOPOJSON_PATH
+            )
+        except Exception as e:
+            print(f"Could not reduce {stem} to admin values: {e}")
+    else:
+        print(
+            f"No boundaries at {TOPOJSON_PATH}; pushing {stem} without values. "
+            "Provision country.topojson so the hub can build publications."
+        )
+    return payload
+
+
+def sync_local_to_portal(targets):
+    """GeoNode-less sync: push every local GeoTIFF's values to every hub.
+
+    Returns the number of failed pushes.
+    """
+    pushed = failed = 0
+    for index, category in INDEX_TO_CATEGORY.items():
+        directory = os.path.join(GEOTIFFS_DIR, index)
+        if not os.path.isdir(directory):
+            continue
+        for name in sorted(os.listdir(directory)):
+            if not name.endswith(".tif"):
+                continue
+            payload = build_local_payload(
+                os.path.join(directory, name), category
+            )
+            if not payload:
+                continue
+            for target in targets:
+                try:
+                    ok = push_publication(
+                        payload, target, include_geonode_cache=False
+                    )
+                except requests.exceptions.RequestException as e:
+                    print(
+                        f"Push to {target[0]} failed for "
+                        f"{_payload_label(payload)}: {e}"
+                    )
+                    ok = False
+                pushed += ok
+                failed += not ok
+    print(f"GeoNode-less sync: {pushed} pushed, {failed} failed.")
+    return failed
+
+
 def main():
     targets = parse_targets()
     if not targets:
@@ -235,12 +344,21 @@ def main():
         return
 
     hosts = ", ".join(url for url, _ in targets)
-    print(f"Syncing GeoNode metadata to {len(targets)} portal(s): {hosts}")
 
-    total_failed = 0
-    for category in CATEGORIES:
-        _, failed = sync_category(category, targets)
-        total_failed += failed
+    if not geonode_url:
+        # GeoNode-less mode: push local rasters' values keyed by
+        # category+year_month. No GeoNode read, no geonode_id.
+        print(
+            f"GEONODE_URL not set - GeoNode-less sync to "
+            f"{len(targets)} portal(s): {hosts}"
+        )
+        total_failed = sync_local_to_portal(targets)
+    else:
+        print(f"Syncing GeoNode metadata to {len(targets)} portal(s): {hosts}")
+        total_failed = 0
+        for category in CATEGORIES:
+            _, failed = sync_category(category, targets)
+            total_failed += failed
 
     if total_failed:
         print(f"\n=== Portal sync finished with {total_failed} failure(s) ===")

@@ -71,6 +71,10 @@ const PublicationForm = ({ geonode, reviewer, reviewerList = [] }) => {
     try {
       const payload = {
         ...values,
+        // The hub raster pk resolves the source raster without GeoNode;
+        // cdi_geonode_id is kept only for the legacy GeoNode path and is null
+        // for a GeoNode-less raster.
+        raster_id: geonode?.pk,
         cdi_geonode_id: geonode?.geonode_id,
         due_date: dayjs(values?.due_date).format("YYYY-MM-DD"),
         year_month: dayjs(values?.year_month).format("YYYY-MM-DD"),

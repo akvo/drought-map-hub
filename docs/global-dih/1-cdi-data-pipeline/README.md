@@ -39,6 +39,8 @@ The per-task docs under each epic are its phases/checklist. Unlike WS-2, **E2–
 
 **Follow-up discovered during integration (implemented):** [CDP-7](CDP-7_pipeline-per-admin-values.md) — the pipeline reduces each raster to per-administration `values` and pushes them to `/api/v1/rasters`, so the hub populates `Raster.values` and creates publications without a live-GeoNode download (realises [DIH-1](../2-v2-porting/DIH-1_v1-geonode-optional-app.md) section 11). Needs `country.topojson` provisioned into `cdi/config/`; the GeoNode download (worker-reachable `GEONODE_BASE_URL`) remains only as a fallback.
 
+**Follow-up — GeoNode genuinely optional (implemented):** [CDP-8](CDP-8_geonode-less-push.md) — when `GEONODE_URL` is unset the pipeline skips the GeoNode upload and pushes each local GeoTIFF's `values` to the hub keyed on `(category, year_month)` with no `geonode_id`; `/api/v1/rasters` upserts such rasters with `geonode_id = NULL`. An admin then publishes a GeoNode-less raster through the normal picker (resolved by hub `raster_id`, not `geonode_id`). The pipeline no longer hard-fails for lack of GeoNode and no publication step needs it (Layers 1–3 complete).
+
 ---
 
 ## Order of work
