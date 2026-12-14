@@ -35,6 +35,7 @@ class CompositeDroughtIndicator:
         self.__columns = len(self.__longitudes)
         self.__empty_set = np.full((self.__rows, self.__columns), self.__missing)
         self.__check_weight_totals()
+        self.__validate_parameters()
         self.__get_data_sets()
 
     def __check_weight_totals(self):
@@ -52,6 +53,36 @@ class CompositeDroughtIndicator:
         if abs(total_weight - 1.0) > 1e-6:
             print("Total CDI weight is not equal to 1.0.\nPlease adjust the weights in the configuration to total 1.0")
             sys.exit(1)
+
+    def __validate_parameters(self):
+        """Fail fast on a names/weights mismatch in the config.
+
+        The per-instance config carries a `weights` map (which indices to use)
+        and a `names` map (the NetCDF variable for each). A stale config - e.g.
+        `weights` renamed to esi/evi2 but `names` left on the old lst/ndvi keys
+        - otherwise dies deep in the loop with a bare `KeyError: 'esi'`. Catch
+        it here with a message that names the offending key and both sides.
+        """
+        known = set(self.__ranking_files.keys())
+        for param in self.__cdi_weights:
+            if self.__cdi_weights[param] <= 0:
+                continue
+            if param not in known:
+                print(
+                    "CDI config error: weighted parameter '{}' is not a known "
+                    "index {}. Fix cdi_parameters.weights in "
+                    "cdi_project_settings.conf.".format(param, sorted(known))
+                )
+                sys.exit(1)
+            if param not in self.__parameter_names:
+                print(
+                    "CDI config error: weighted parameter '{}' has no "
+                    "cdi_parameters.names entry (names keys: {}). The names "
+                    "and weights keys must match.".format(
+                        param, sorted(self.__parameter_names.keys())
+                    )
+                )
+                sys.exit(1)
 
     def __get_cdi_inputs(self):
         """

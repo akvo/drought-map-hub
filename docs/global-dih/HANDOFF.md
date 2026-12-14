@@ -184,6 +184,7 @@ flowchart LR
 5. Start CDP-2 → CDP-1 (VNP13A3 history **before 1 Nov 2026**) → CDP-3 (SPI/SM/EVI2) → CDP-4 → CDP-5 **without waiting for NDMC** — CDP-5 self-validates against NDMC's published files; NDMC's reply only refines defaults.
 6. ✅ Decided (2026-10-12, CDP-0 OQ-3/4): no wholesale v2-app move — port backend APIs first, frontend iteratively; keep both CDI repos.
 7. ✅ Done (2026-12-11): first live Namibia run validated end-to-end — fetch → CDI → GeoNode upload → portal sync → publication created "In Review" with per-administration drought classes. The pipeline now pushes `Raster.values` ([CDP-7](1-cdi-data-pipeline/CDP-7_pipeline-per-admin-values.md)), so the hub builds `initial_values` without a GeoNode download. Needs `country.topojson` provisioned into `cdi/config/` (gitignored, per instance).
+8. ✅ Done (2026-12-14): GeoNode is now optional end to end ([CDP-8](1-cdi-data-pipeline/CDP-8_geonode-less-push.md), Layers 1–3). With `GEONODE_URL` unset the pipeline skips the GeoNode upload and pushes each local GeoTIFF's `values` keyed on `(category, year_month)` with no `geonode_id` (`/api/v1/rasters` upserts them with `geonode_id = NULL`); the pipeline no longer hard-fails without GeoNode. An admin publishes a GeoNode-less raster through the normal picker, resolved by hub `raster_id` instead of `geonode_id`. Realises the "GeoNode-independent" final design in [DIH-1](2-v2-porting/DIH-1_v1-geonode-optional-app.md) section 11.
 
 ---
 

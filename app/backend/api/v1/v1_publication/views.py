@@ -197,21 +197,25 @@ class PublicationViewSet(viewsets.ModelViewSet):
                 download_url = serializer.validated_data.pop(
                     "download_url", None
                 )
+                raster_id = serializer.validated_data.pop("raster_id", None)
 
                 # Save the publication
                 publication = serializer.save()
 
                 # Link the source raster asset. The relation lives on Raster
-                # (not on any GeoNode id); we still resolve it from the
-                # transitional cdi_geonode_id the create flow passes.
+                # (not on any GeoNode id): prefer the hub pk the picker sends
+                # (works for GeoNode-less rasters too), and fall back to the
+                # transitional cdi_geonode_id for the legacy GeoNode path.
                 raster = None
-                if publication.cdi_geonode_id:
+                if raster_id:
+                    raster = Raster.objects.filter(pk=raster_id).first()
+                elif publication.cdi_geonode_id:
                     raster = Raster.objects.filter(
                         geonode_id=publication.cdi_geonode_id
                     ).first()
-                    if raster and publication.raster_id != raster.pk:
-                        publication.raster = raster
-                        publication.save(update_fields=["raster"])
+                if raster and publication.raster_id != raster.pk:
+                    publication.raster = raster
+                    publication.save(update_fields=["raster"])
 
                 publication.reviews.set([
                     Review(publication=publication, user=reviewer)
@@ -724,22 +728,32 @@ class RasterPushAPI(APIView):
         serializer = RasterPushSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
-        # ponytail: keyed on geonode_id (the pipeline uploads to GeoNode first,
-        # so it always has one). A geonode-less pipeline would key on
-        # category+year_month — add that when such a pipeline exists.
-        defaults = {
-            "category": d["category"],
-            "title": d["title"],
-            "year_month": d["year_month"],
-        }
+        # year_month is normalized to the first of the month on save; do the
+        # same for the lookup so a geonode-less upsert matches the stored row.
+        year_month = d["year_month"].replace(day=1)
+        defaults = {"title": d["title"]}
         # Only overwrite values/resource_created when the push carries them, so
         # a metadata-only re-push does not wipe previously pushed values.
         if "values" in d:
             defaults["values"] = d["values"]
         if "resource_created" in d:
             defaults["resource_created"] = d["resource_created"]
+        # GeoNode-backed pipeline: key on the uploaded geonode_id. GeoNode-less
+        # pipeline: no id, so key on (category, year_month) among the rasters
+        # that have no geonode_id. Either way one Raster per month per index.
+        geonode_id = d.get("geonode_id")
+        if geonode_id:
+            lookup = {"geonode_id": geonode_id}
+            defaults["category"] = d["category"]
+            defaults["year_month"] = year_month
+        else:
+            lookup = {
+                "geonode_id__isnull": True,
+                "category": d["category"],
+                "year_month": year_month,
+            }
         raster, created = Raster.objects.update_or_create(
-            geonode_id=d["geonode_id"], defaults=defaults,
+            **lookup, defaults=defaults,
         )
         http_status = (
             status.HTTP_201_CREATED if created else status.HTTP_200_OK

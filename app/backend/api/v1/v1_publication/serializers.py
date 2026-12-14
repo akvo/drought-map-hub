@@ -7,6 +7,7 @@ from collections import defaultdict
 from .models import (
     Administration,
     Publication,
+    Raster,
     Review,
     validate_json_values,
 )
@@ -291,6 +292,12 @@ class CreatePublicationSerializer(serializers.ModelSerializer):
     )
     subject = CustomCharField()
     message = CustomCharField()
+    # The source raster, by hub Raster pk. GeoNode-independent: works whether
+    # the raster has a geonode_id or not, so it is the path that publishes
+    # GeoNode-less rasters. Resolved + values applied in perform_create.
+    raster_id = serializers.IntegerField(
+        required=False, allow_null=True, write_only=True
+    )
     # Optional: only the GeoNode path needs a raster to download.
     download_url = CustomCharField(
         required=False, allow_blank=True, allow_null=True
@@ -319,12 +326,22 @@ class CreatePublicationSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        # Without a GeoNode id there is no raster to recompute from, so the
-        # pre-computed per-admin initial_values must be supplied upfront.
-        if not attrs.get("cdi_geonode_id") and not attrs.get("initial_values"):
+        # Primary path: a raster chosen by hub pk (GeoNode-independent).
+        raster_id = attrs.get("raster_id")
+        if raster_id and not Raster.objects.filter(pk=raster_id).exists():
+            raise serializers.ValidationError({
+                "raster_id": "Raster not found."
+            })
+        # Otherwise there must be something to review: a GeoNode id to resolve
+        # a raster from, or the per-admin initial_values supplied directly.
+        if (
+            not raster_id
+            and not attrs.get("cdi_geonode_id")
+            and not attrs.get("initial_values")
+        ):
             raise serializers.ValidationError({
                 "initial_values": (
-                    "Required when cdi_geonode_id is not provided."
+                    "Required when no raster is selected."
                 )
             })
         return attrs
@@ -336,6 +353,7 @@ class CreatePublicationSerializer(serializers.ModelSerializer):
         model = Publication
         fields = [
             "cdi_geonode_id",
+            "raster_id",
             "year_month",
             "initial_values",
             "due_date",
@@ -459,7 +477,12 @@ class RasterPushSerializer(serializers.Serializer):
     per-administration results; omit it to update metadata only.
     """
 
-    geonode_id = serializers.IntegerField(min_value=1)
+    # Optional: a GeoNode-backed pipeline sends the id it uploaded to; a
+    # GeoNode-less pipeline omits it and the raster is upserted by
+    # (category, year_month) instead (see RasterPushAPI).
+    geonode_id = serializers.IntegerField(
+        min_value=1, required=False, allow_null=True
+    )
     category = serializers.ChoiceField(
         choices=list(CDIGeonodeCategory.FieldStr.keys())
     )

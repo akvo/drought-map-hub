@@ -182,3 +182,71 @@ def test_main_skips_when_hub_not_configured(monkeypatch, capfd):
         job.main()
     sync.assert_not_called()
     assert "skipping portal sync" in capfd.readouterr().out
+
+
+# --- GeoNode-less mode ------------------------------------------------------
+
+
+def test_push_publication_skips_geonode_cache_when_disabled():
+    """GeoNode-less push hits only the authoritative Raster endpoint."""
+    with mock.patch("requests.post") as post:
+        post.return_value = mock.Mock(status_code=201)
+        target = ("http://test.hub.com", "test-key")
+        assert job.push_publication(
+            {"category": "cdi-raster-map", "year_month": "2024-01-01"},
+            target, include_geonode_cache=False,
+        ) is True
+    assert post.call_count == 1
+    assert post.call_args.args[0] == "http://test.hub.com/api/v1/rasters"
+
+
+def test_build_local_payload_reduces_values_when_boundaries_present(monkeypatch):
+    vals = [{"administration_id": 1, "value": 0.1, "category": 2}]
+    monkeypatch.setattr(job.os.path, "exists", lambda p: True)
+    monkeypatch.setattr(
+        job, "reduce_raster_to_admin_values", lambda t, j: vals
+    )
+    payload = job.build_local_payload("/out/CDI_202403.tif", "cdi-raster-map")
+    assert payload == {
+        "category": "cdi-raster-map",
+        "title": "CDI_202403",
+        "year_month": "2024-03-01",
+        "values": vals,
+    }
+    assert "geonode_id" not in payload
+
+
+def test_build_local_payload_omits_values_without_boundaries(monkeypatch, capfd):
+    monkeypatch.setattr(job.os.path, "exists", lambda p: False)
+    payload = job.build_local_payload("/out/SPI_202403.tif", "spi-raster-map")
+    assert "values" not in payload
+    assert "without values" in capfd.readouterr().out
+
+
+def test_build_local_payload_rejects_bad_suffix():
+    assert job.build_local_payload("/out/CDI_latest.tif", "cdi-raster-map") is None
+
+
+def test_sync_local_walks_geotiffs_and_pushes_without_geonode_cache(monkeypatch):
+    monkeypatch.setattr(job.os.path, "isdir", lambda d: d.endswith("CDI"))
+    monkeypatch.setattr(job.os, "listdir", lambda d: ["CDI_202401.tif", "x.txt"])
+    monkeypatch.setattr(
+        job, "build_local_payload",
+        lambda path, cat: {"category": cat, "year_month": "2024-01-01"},
+    )
+    targets = [("http://staging", "a"), ("http://prod", "b")]
+    with mock.patch.object(job, "push_publication", return_value=True) as push:
+        failed = job.sync_local_to_portal(targets)
+    assert failed == 0
+    assert push.call_count == 2  # one .tif x two targets; .txt skipped
+    for call in push.call_args_list:
+        assert call.kwargs["include_geonode_cache"] is False
+
+
+def test_main_uses_geonode_less_path_when_geonode_unset(monkeypatch):
+    monkeypatch.setattr(job, "geonode_url", None)
+    with mock.patch.object(job, "sync_local_to_portal", return_value=0) as local:
+        with mock.patch.object(job, "sync_category") as category:
+            job.main()
+    local.assert_called_once()
+    category.assert_not_called()

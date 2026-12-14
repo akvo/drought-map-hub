@@ -92,7 +92,13 @@ run_cdi_scripts "$MODE"
 # Default true keeps the normal behaviour.
 ENABLE_GEONODE_UPLOAD=${ENABLE_GEONODE_UPLOAD:-true}
 
-if [ "$ENABLE_GEONODE_UPLOAD" = "true" ]; then
+if [ -z "${GEONODE_URL:-}" ]; then
+    # GeoNode-less mode: no raster store to upload to. The portal sync pushes
+    # each local raster's per-admin values to the hub directly (keyed by
+    # category+year_month), so the hub still gets everything it needs and the
+    # run does not hard-fail just because GeoNode is not configured.
+    echo "GEONODE_URL not set, skipping GeoNode upload (GeoNode-less mode)."
+elif [ "$ENABLE_GEONODE_UPLOAD" = "true" ]; then
     # A failed upload (e.g. GeoNode briefly down) must not skip the portal
     # sync: whatever GeoNode already holds should still reach the hub. Record
     # the failure, run the sync, then exit non-zero so the run is flagged.
