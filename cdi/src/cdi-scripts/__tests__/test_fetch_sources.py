@@ -279,20 +279,24 @@ def test_pick_evi2_subdataset_raises_when_absent():
         fs._pick_evi2_subdataset(['HDF5:"f.h5"://x/Data Fields/1 km monthly NDVI'])
 
 
-def test_pick_reliability_subdataset_matches_field_not_grid():
+def test_pick_reliability_subdataset_matches_underscored_path():
+    # Real granules expose subdataset PATHS with underscores, not spaces — the
+    # form that broke the space-only matcher and killed every evi2 month.
     subs = [
-        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
-        'Data Fields/1 km monthly EVI2',
-        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
-        'Data Fields/1 km monthly pixel reliability',
+        'HDF5:/x/f.h5://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data_Fields/1_km_monthly_EVI2',
+        'HDF5:/x/f.h5://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data_Fields/1_km_monthly_pixel_reliability',
     ]
-    assert fs._pick_reliability_subdataset(subs).endswith("pixel reliability")
+    assert fs._pick_reliability_subdataset(subs).endswith(
+        "1_km_monthly_pixel_reliability")
 
 
-def test_pick_reliability_subdataset_raises_when_absent():
-    with pytest.raises(RuntimeError):
-        fs._pick_reliability_subdataset(
-            ['HDF5:"f.h5"://x/Data Fields/1 km monthly EVI2'])
+def test_pick_reliability_subdataset_none_when_absent():
+    # No reliability layer -> None, so the caller skips QC masking instead of
+    # dropping the whole month.
+    assert fs._pick_reliability_subdataset(
+        ['HDF5:"f.h5"://x/Data_Fields/1_km_monthly_EVI2']) is None
 
 
 def test_parse_viirs_tile_reads_hv_from_granule_name():

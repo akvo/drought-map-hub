@@ -539,15 +539,16 @@ def _pick_evi2_subdataset(subdatasets: "list[str]") -> str:
     raise RuntimeError(f"no EVI2 subdataset in granule; found {subdatasets}")
 
 
-def _pick_reliability_subdataset(subdatasets: "list[str]") -> str:
+def _pick_reliability_subdataset(subdatasets: "list[str]"):
     """The per-pixel reliability (QC) layer among the granule's subdatasets.
-    Like the EVI2 picker, match on the field name ("... pixel reliability"),
-    not the grid path, which differs across VNP13A3/VJ113A3."""
+    Match on the field name, but the subdataset PATHS use underscores
+    (…/1_km_monthly_pixel_reliability), so normalise separators before the
+    compare. Returns None when the product carries no reliability layer, so the
+    caller skips QC masking rather than dropping the whole month."""
     for sds in subdatasets:
-        if sds.rstrip().lower().endswith("pixel reliability"):
+        if sds.rstrip().lower().replace("_", " ").endswith("pixel reliability"):
             return sds
-    raise RuntimeError(
-        f"no pixel-reliability subdataset in granule; found {subdatasets}")
+    return None
 
 
 def _parse_viirs_tile(name: str) -> "tuple[int, int]":
@@ -664,15 +665,18 @@ def fetch_viirs(year: int, month: int, bounds: Bounds, out: Path,
                 qc_sds = _pick_reliability_subdataset(subds)
             with rasterio.open(evi2_sds) as src:
                 arr = src.read(1).astype("float64")
-            with rasterio.open(qc_sds) as src:
-                qc = src.read(1)
+            qc = None
+            if qc_sds is not None:
+                with rasterio.open(qc_sds) as src:
+                    qc = src.read(1)
         finally:
             raw_tile.unlink(missing_ok=True)  # raw tile removed after extract
         arr = np.where(arr <= -15000, -9999.0, arr)  # VNP13A3/VJ113A3 fill
         # Pixel reliability: 0 good, 1 marginal, 2 snow/ice, 3 cloudy, -1 fill.
         # Reject everything but good/marginal to nodata BEFORE the area-mean, so
         # bad 1 km pixels never enter the aggregate (CDP-3 cannot undo it after).
-        arr = np.where(np.isin(qc, (0, 1)), arr, -9999.0)
+        if qc is not None:
+            arr = np.where(np.isin(qc, (0, 1)), arr, -9999.0)
         tiles.append((arr, h, v))
     # HDF5 subdatasets have no geotransform, so coordinates come from the tile
     # ids; all tiles are mosaicked onto one bbox grid (CDP-2 OQ-3).

@@ -31,10 +31,18 @@ def _present(path: Path) -> bool:
     return path.exists() and path.stat().st_size > 0
 
 
-def _run_param(param, bounds, force, dry_run) -> list:
+def _slug(region: str) -> str:
+    return region.strip().lower().replace(" ", "_")
+
+
+def _run_param(param, region, bounds, force, dry_run) -> list:
     src_dir = RAW_DIR / param.upper()
     out_dir = REGRID_DIR / param.upper()
-    raw_files = sorted(src_dir.glob("*.nc")) if src_dir.is_dir() else []
+    # Region-filtered, like derive_indices / STEP_0110: a shared raw/ dir may
+    # still hold another instance's months (or legacy pre-fix caches), and
+    # those must not be regridded against this region's grid — nor fail the run.
+    raw_files = (sorted(src_dir.glob(f"{param}_{region}_*.nc"))
+                 if src_dir.is_dir() else [])
     todo = [f for f in raw_files
             if force or not _present(out_dir / f.name)]
     print(f"[{param}] {len(todo)}/{len(raw_files)} file(s) to regrid"
@@ -67,11 +75,12 @@ def main(argv=None) -> int:
 
     config = ConfigParser()
     bounds = config.get("bounds")
+    region = _slug(config.get("region_name"))
     params = PARAMS if args.param == "all" else (args.param,)
 
     any_fail = False
     for param in params:
-        failures = _run_param(param, bounds, args.force, args.dry_run)
+        failures = _run_param(param, region, bounds, args.force, args.dry_run)
         any_fail = any_fail or bool(failures)
 
     if any_fail:
