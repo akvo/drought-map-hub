@@ -23,6 +23,23 @@ _BLOCK_DEFAULTS = {
 }
 
 
+def _project_conf_path(base_path):
+    """Path to the project config: the live per-region .conf if present,
+    else the committed example.
+
+    The .conf is generated per region (job.sh syncs it from
+    config/cdi_project_settings.json) and is gitignored, so a fresh
+    checkout / CI has none. Fall back to the tracked example so the
+    pipeline and the test suite still have a valid config to read.
+    """
+    live = os.path.join(base_path, 'cdi_project_settings.conf')
+    if os.path.exists(live):
+        return live
+    return os.path.join(
+        base_path, '..', '..', 'config', 'cdi_project_settings.json.example'
+    )
+
+
 def _axis(start, end, descending=False):
     """Inclusive cell-centre axis at exactly GRID_STEP spacing.
 
@@ -49,7 +66,7 @@ class ConfigParser:
         )
 
         # read the project config settings from the JSON #
-        with open(base_path + '/cdi_project_settings.conf', 'r') as fh:
+        with open(_project_conf_path(base_path), 'r') as fh:
             self.config = json.loads(fh.read())
         # read the directory settings from the JSON #
         with open(base_path + '/cdi_directory_settings.conf', 'r') as fh:
