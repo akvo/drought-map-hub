@@ -5,7 +5,7 @@
 **Task ID**: CDP-3 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
-**Status**: Implemented (2026-12-15)
+**Status**: Fully implemented (2026-12-15)
 **Repo affected**: `drought-map-hub` → `cdi/` (after the [CDP-0](CDP-0_port-eswatini-pipeline.md) port; file/line refs to existing code point at the `eswatini-droughtmap-hub-cdi` source until then)
 
 > **CDP-S confirmed this task's core math on Eswatini (2026-12-07):** in-house gamma SPI-3 (on CHIRPS v3.0) and ESI (ET/PET, ±3σ, Φ) reproduce NDMC. This task productionises those derivations. See [CDP-S](CDP-S_sources-math-spike.md) → [spike REPORT](../../../spike/REPORT.md).
