@@ -15,6 +15,7 @@ alone. Design: docs/global-dih/1-cdi-data-pipeline/CDP-1_raw-data-fetch.md
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 import tempfile
@@ -30,6 +31,18 @@ VIIRS_PRIMARY = "VNP13A3"       # Suomi-NPP, ends 2026-10
 VIIRS_SUCCESSOR = "VJ113A3"     # NOAA-20, from 2018-01
 VIIRS_CUTOVER = (2026, 10)      # last month VNP13A3 is delivered
 VIIRS_OVERLAP_START = (2018, 1)  # both sensors fetched from here to the cutover
+
+# VIIRS/MODIS sinusoidal grid (CDP-2 OQ-3). The HDF-EOS5 EVI2 subdataset has no
+# geotransform in GDAL (reads back as pixel indices), so a tile's real-world
+# coordinates are reconstructed from its hHHvVV id and this fixed global grid:
+# 36x18 tiles of 10 deg, sphere radius 6371007.181 m.
+_SINU_PROJ4 = ("+proj=sinu +lon_0=0 +x_0=0 +y_0=0 +a=6371007.181 "
+               "+b=6371007.181 +units=m +no_defs")
+_SINU_R = 6371007.181
+_SINU_TILE_M = math.pi * _SINU_R / 18.0   # one 10-deg tile edge, sinu metres
+_SINU_X0 = -math.pi * _SINU_R             # west edge of tile column h00
+_SINU_Y0 = math.pi * _SINU_R / 2.0        # north edge of tile row v00
+_VIIRS_DEG = 1.0 / 120.0                  # ~1 km mosaic grid (6 per 0.05° cell)
 
 
 # ---------------------------------------------------------------------------
@@ -418,41 +431,99 @@ def _pick_evi2_subdataset(subdatasets: "list[str]") -> str:
     raise RuntimeError(f"no EVI2 subdataset in granule; found {subdatasets}")
 
 
+def _parse_viirs_tile(name: str) -> "tuple[int, int]":
+    """(h, v) sinusoidal tile indices from a VIIRS granule name (hHHvVV)."""
+    import re
+
+    m = re.search(r"h(\d{2})v(\d{2})", name)
+    if not m:
+        raise RuntimeError(f"no hHHvVV tile id in VIIRS granule name: {name}")
+    return int(m.group(1)), int(m.group(2))
+
+
+def _mosaic_sinusoidal_tiles(tiles, bbox, nodata: float):
+    """Reproject VIIRS sinusoidal tiles onto one regular EPSG:4326 grid over
+    ``bbox`` and merge them into a single mosaic (CDP-2 OQ-3).
+
+    ``tiles`` is a list of ``(array, h, v)``. The HDF5 subdatasets carry no
+    geotransform, so each tile's sinusoidal grid is rebuilt from its id.
+    Nearest resampling relabels pixels with real coordinates, no
+    interpolation; ``nodata`` is preserved and tiles merge keeping valid pixels
+    (adjacent tile
+    footprints barely overlap). Returns (data, lat, lon) on a ~1 km (1/120°)
+    grid clipped to ``bbox``; tiles that fall outside it contribute nothing.
+    """
+    import numpy as np
+    from rasterio.crs import CRS
+    from rasterio.transform import Affine
+    from rasterio.warp import Resampling, reproject
+
+    step = _VIIRS_DEG
+    nlon = int(round((bbox.e_lon - bbox.w_lon) / step))
+    nlat = int(round((bbox.n_lat - bbox.s_lat) / step))
+    dst_t = Affine(step, 0.0, bbox.w_lon, 0.0, -step, bbox.n_lat)
+    src_crs = CRS.from_proj4(_SINU_PROJ4)
+    out = np.full((nlat, nlon), nodata, dtype="float64")
+    for arr, h, v in tiles:
+        ny, nx = arr.shape
+        x_min = _SINU_X0 + h * _SINU_TILE_M
+        y_max = _SINU_Y0 - v * _SINU_TILE_M
+        src_t = Affine(_SINU_TILE_M / nx, 0.0, x_min,
+                       0.0, -_SINU_TILE_M / ny, y_max)
+        tile = np.full((nlat, nlon), nodata, dtype="float64")
+        reproject(
+            source=np.ascontiguousarray(arr), destination=tile,
+            src_transform=src_t, src_crs=src_crs,
+            dst_transform=dst_t, dst_crs="EPSG:4326",
+            src_nodata=nodata, dst_nodata=nodata,
+            resampling=Resampling.nearest)
+        mask = tile != nodata
+        out[mask] = tile[mask]
+    lon = [bbox.w_lon + step * (i + 0.5) for i in range(nlon)]
+    lat = [bbox.n_lat - step * (j + 0.5) for j in range(nlat)]
+    return out, lat, lon
+
+
 def fetch_viirs(year: int, month: int, bounds: Bounds, out: Path,
                 sensor: str) -> Path:
-    """VIIRS EVI2 for one sensor, by tile (CMR granule search → tile download →
-    keep EVI2 + QC only). NEEDS LIVE EARTHDATA CREDENTIALS to verify — the CMR
-    search, HDF5 layer extraction and tile pruning are from the design, not yet
-    run end to end. The sensor is chosen by the caller via viirs_sensors_for().
+    """VIIRS EVI2 for one sensor: EVERY sinusoidal tile covering the bbox (CMR
+    granule search → tile download → EVI2 extract), each georeferenced from its
+    tile id and mosaicked onto one lat/lon grid (CDP-2 OQ-3). NEEDS LIVE
+    EARTHDATA CREDENTIALS. Sensor chosen by the caller via viirs_sensors_for().
     """
     import numpy as np
     import rasterio
 
     short_name = sensor or VIIRS_PRIMARY
-    granule_url = _cmr_latest_granule(short_name, year, month, bounds.padded())
-    _check_host(granule_url)
-    raw_tile = out.with_suffix(".h5.tmp")
+    pad = bounds.padded()
+    granule_urls = _cmr_granules(short_name, year, month, pad)
     out.parent.mkdir(parents=True, exist_ok=True)
-    _earthdata_download(granule_url, raw_tile)
-    try:
-        # Discover the EVI2 subdataset from the file (D-1 pruning keeps EVI2
-        # only); the grid name varies across VIIRS products, so do not hardcode.
-        with rasterio.open(str(raw_tile)) as container:
-            evi2_sds = _pick_evi2_subdataset(container.subdatasets)
-        with rasterio.open(evi2_sds) as src:
-            arr = src.read(1).astype("float64")
-            t = src.transform
-        nrows, ncols = arr.shape
-        lon = [t.c + t.a * (i + 0.5) for i in range(ncols)]
-        lat = [t.f + t.e * (j + 0.5) for j in range(nrows)]
-    finally:
-        raw_tile.unlink(missing_ok=True)  # raw tile deleted after extraction
-    arr = np.where(arr <= -15000, np.nan, arr)  # VNP13A3 fill −15000
-    return write_grid_nc(out, {"evi2": arr}, lat, lon, {
+    tiles = []
+    for gurl in granule_urls:
+        _check_host(gurl)
+        h, v = _parse_viirs_tile(gurl)
+        raw_tile = out.with_suffix(f".h{h:02d}v{v:02d}.h5.tmp")
+        _earthdata_download(gurl, raw_tile)
+        try:
+            # EVI2 subdataset; the grid name varies across VIIRS products, so
+            # match the field name rather than hardcode the grid path.
+            with rasterio.open(str(raw_tile)) as container:
+                evi2_sds = _pick_evi2_subdataset(container.subdatasets)
+            with rasterio.open(evi2_sds) as src:
+                arr = src.read(1).astype("float64")
+        finally:
+            raw_tile.unlink(missing_ok=True)  # raw tile removed after extract
+        arr = np.where(arr <= -15000, -9999.0, arr)  # VNP13A3/VJ113A3 fill
+        tiles.append((arr, h, v))
+    # HDF5 subdatasets have no geotransform, so coordinates come from the tile
+    # ids; all tiles are mosaicked onto one bbox grid (CDP-2 OQ-3).
+    data, lat, lon = _mosaic_sinusoidal_tiles(tiles, pad, nodata=-9999.0)
+    return write_grid_nc(out, {"evi2": data}, lat, lon, {
         "source_product": f"{short_name}.002",
-        "source_granule": granule_url.rsplit("/", 1)[-1],
+        "source_granule": ";".join(u.rsplit("/", 1)[-1] for u in granule_urls),
+        "source_tiles": ",".join(f"h{h:02d}v{v:02d}" for _, h, v in tiles),
         "fetched_at": _utcnow(),
-        "bbox": _bbox_attr(bounds.padded()),
+        "bbox": _bbox_attr(pad),
     })
 
 
@@ -518,7 +589,12 @@ def _check_host(url: str) -> None:
 
 def _fldas_constraint(bounds: Bounds) -> str:
     """DAP4 constraint expression selecting the 3 soil-moisture layers over the
-    bbox on the FLDAS 0.1° global grid (X:-180..180, Y:-60..90)."""
+    bbox on the FLDAS 0.1° global grid (X:-180..180, Y:-60..90).
+
+    The X and Y coordinate arrays are requested alongside the layers: the DAP4
+    response omits any variable not named in the CE, so without them fetch_fldas
+    has no lat/lon to georeference the subset.
+    """
     def idx(val, origin, step):
         return max(0, int(round((val - origin) / step)))
     x0, x1 = idx(bounds.w_lon, -179.95, 0.1), idx(bounds.e_lon, -179.95, 0.1)
@@ -526,7 +602,8 @@ def _fldas_constraint(bounds: Bounds) -> str:
     layers = ("SoilMoi00_10cm_tavg", "SoilMoi10_40cm_tavg",
               "SoilMoi40_100cm_tavg")
     sel = f"[0][{y0}:{y1}][{x0}:{x1}]"
-    return ";".join(f"/{name}{sel}" for name in layers)
+    coords = [f"/Y[{y0}:{y1}]", f"/X[{x0}:{x1}]"]
+    return ";".join(coords + [f"/{name}{sel}" for name in layers])
 
 
 def _earthdata_session():
@@ -575,10 +652,10 @@ def _earthdata_download(url: str, out: Path) -> None:
         cleanup()
 
 
-def _cmr_latest_granule(short_name: str, year: int, month: int,
-                        bounds: Bounds) -> str:
-    """Query CMR for the granule covering (year, month) + bbox; return its data
-    URL. NEEDS LIVE verification (OQ-4 kept tile download over OPeNDAP)."""
+def _cmr_granules(short_name: str, year: int, month: int,
+                  bounds: Bounds) -> "list[str]":
+    """Every .h5 granule URL covering (year, month) + bbox — one per sinusoidal
+    tile. NEEDS LIVE verification (OQ-4 kept tile download over OPeNDAP)."""
     import requests
     params = {
         "short_name": short_name,
@@ -587,7 +664,7 @@ def _cmr_latest_granule(short_name: str, year: int, month: int,
                     f"{year}-{month:02d}-28T23:59:59Z",
         "bounding_box": f"{bounds.w_lon},{bounds.s_lat},"
                         f"{bounds.e_lon},{bounds.n_lat}",
-        "page_size": 1,
+        "page_size": 100,  # all tiles covering the bbox for the month
     }
     resp = requests.get(source_env("VIIRS_CMR_URL"), params=params, timeout=60)
     resp.raise_for_status()
@@ -595,11 +672,16 @@ def _cmr_latest_granule(short_name: str, year: int, month: int,
     if not entries:
         raise SourceNotAvailable(f"CMR found no {short_name} granule for "
                                  f"{year}-{month:02d}")
-    for link in entries[0].get("links", []):
-        href = link.get("href", "")
-        if href.endswith(".h5"):
-            return href
-    raise RuntimeError(f"no .h5 data link in CMR granule for {short_name}")
+    urls = []
+    for entry in entries:
+        for link in entry.get("links", []):
+            href = link.get("href", "")
+            if href.endswith(".h5"):
+                urls.append(href)
+                break
+    if not urls:
+        raise RuntimeError(f"no .h5 link in CMR granules for {short_name}")
+    return urls
 
 
 # ---------------------------------------------------------------------------
@@ -655,9 +737,11 @@ def _selftest() -> int:
         got = missing_months(rd, "spi", "x", [(2020, 1), (2020, 2)])
         assert got == [(2020, 2)], f"gap detect {got}"
 
-    # FLDAS constraint indexes are ordered and non-negative
+    # FLDAS constraint: the 3 layers (3 brackets each) plus the X and Y
+    # coordinate arrays (1 bracket each) must all be requested.
     ce = _fldas_constraint(b.padded())
-    assert "SoilMoi00_10cm_tavg" in ce and ce.count("[") == 3 * 3
+    assert "SoilMoi00_10cm_tavg" in ce and "/Y[" in ce and "/X[" in ce
+    assert ce.count("[") == 3 * 3 + 2
 
     # env default + override
     assert source_env("CHIRPS_VERSION") in (os.environ.get("CHIRPS_VERSION"),

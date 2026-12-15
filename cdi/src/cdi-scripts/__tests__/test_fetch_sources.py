@@ -173,24 +173,32 @@ class _Resp:
         return iter(self._chunks)
 
 
-def test_cmr_latest_granule_returns_h5_link(monkeypatch):
-    feed = {"feed": {"entry": [{"links": [
-        {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/x.xml"},
-        {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/granule.h5"},
-    ]}]}}
-    monkeypatch.setattr(fs, "source_env", lambda k: "https://cmr.earthdata.nasa.gov/search/granules.json")
+def test_cmr_granules_returns_all_h5_links(monkeypatch):
+    # Two tiles cover the bbox -> one .h5 URL per granule (the .xml links and
+    # any later links in each entry are ignored once the .h5 is found).
+    feed = {"feed": {"entry": [
+        {"links": [
+            {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/a.xml"},
+            {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/h19v11.h5"},
+        ]},
+        {"links": [
+            {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/h20v11.h5"},
+        ]},
+    ]}}
+    monkeypatch.setattr(fs, "source_env", lambda k: "https://cmr/g.json")
     import requests
     monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp(json_data=feed))
-    url = fs._cmr_latest_granule("VNP13A3", 2020, 6, ESWATINI)
-    assert url.endswith("granule.h5")
+    urls = fs._cmr_granules("VNP13A3", 2020, 6, ESWATINI)
+    assert [u.rsplit("/", 1)[-1] for u in urls] == ["h19v11.h5", "h20v11.h5"]
 
 
-def test_cmr_latest_granule_raises_when_no_granule(monkeypatch):
+def test_cmr_granules_raises_when_no_granule(monkeypatch):
     import requests
+    empty = {"feed": {"entry": []}}
     monkeypatch.setattr(requests, "get",
-                        lambda *a, **k: _Resp(json_data={"feed": {"entry": []}}))
+                        lambda *a, **k: _Resp(json_data=empty))
     with pytest.raises(fs.SourceNotAvailable):
-        fs._cmr_latest_granule("VNP13A3", 2020, 6, ESWATINI)
+        fs._cmr_granules("VNP13A3", 2020, 6, ESWATINI)
 
 
 def test_earthdata_download_refuses_offlist_redirect(tmp_path, monkeypatch):
@@ -243,6 +251,50 @@ def test_pick_evi2_subdataset_matches_field_not_grid():
 def test_pick_evi2_subdataset_raises_when_absent():
     with pytest.raises(RuntimeError):
         fs._pick_evi2_subdataset(['HDF5:"f.h5"://x/Data Fields/1 km monthly NDVI'])
+
+
+def test_parse_viirs_tile_reads_hv_from_granule_name():
+    name = "VNP13A3.A2025001.h19v11.002.2025040000000.h5"
+    assert fs._parse_viirs_tile(name) == (19, 11)
+
+
+def test_parse_viirs_tile_raises_without_tile_id():
+    with pytest.raises(RuntimeError):
+        fs._parse_viirs_tile("VNP13A3.A2025001.002.h5")
+
+
+def test_mosaic_single_tile_georeferences_onto_bbox():
+    # A synthetic constant h19v11 tile (southern Africa), mosaicked onto a bbox
+    # that sits fully inside the tile, comes back on the bbox's 1/120° lat/lon
+    # grid with the value preserved (OQ-3). Pre-fix fetch_viirs wrote pixel
+    # indices (0.5…n); here the coordinates are real degrees.
+    import numpy as np
+
+    bbox = fs.Bounds(n_lat=-22.0, s_lat=-26.0, w_lon=14.0, e_lon=18.0)
+    tile = np.full((240, 240), 500.0)
+    data, lat, lon = fs._mosaic_sinusoidal_tiles([(tile, 19, 11)], bbox,
+                                                 nodata=-9999.0)
+    assert data.shape == (480, 480)                    # 4° / (1/120°)
+    assert 14.0 < lon[0] < 18.0 and lon[0] < lon[-1]   # W -> E, inside bbox
+    assert -26.0 < lat[-1] < -22.0 and lat[0] > lat[-1]  # N -> S, inside bbox
+    valid = data[data != -9999.0]
+    assert valid.size and np.allclose(valid, 500.0)    # value preserved
+
+
+def test_mosaic_ignores_tiles_outside_the_bbox():
+    # A second tile from the far side of the globe (h05v05) must not corrupt
+    # the mosaic: it reprojects to all-nodata over this bbox, so the covering
+    # tile's values stand.
+    import numpy as np
+
+    bbox = fs.Bounds(n_lat=-22.0, s_lat=-26.0, w_lon=14.0, e_lon=18.0)
+    here = np.full((240, 240), 500.0)
+    elsewhere = np.full((240, 240), 999.0)
+    data, _, _ = fs._mosaic_sinusoidal_tiles(
+        [(here, 19, 11), (elsewhere, 5, 5)], bbox, nodata=-9999.0)
+    valid = data[data != -9999.0]
+    assert valid.size and np.allclose(valid, 500.0)    # 999 never appears
+    assert not (data == 999.0).any()
 
 
 def test_earthdata_download_accepts_cloudfront_redirect(tmp_path, monkeypatch):
