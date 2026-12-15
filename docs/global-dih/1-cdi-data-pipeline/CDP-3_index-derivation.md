@@ -5,10 +5,12 @@
 **Task ID**: CDP-3 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
-**Status**: Draft
+**Status**: Implemented (2026-12-15)
 **Repo affected**: `drought-map-hub` → `cdi/` (after the [CDP-0](CDP-0_port-eswatini-pipeline.md) port; file/line refs to existing code point at the `eswatini-droughtmap-hub-cdi` source until then)
 
 > **CDP-S confirmed this task's core math on Eswatini (2026-12-07):** in-house gamma SPI-3 (on CHIRPS v3.0) and ESI (ET/PET, ±3σ, Φ) reproduce NDMC. This task productionises those derivations. See [CDP-S](CDP-S_sources-math-spike.md) → [spike REPORT](../../../spike/REPORT.md).
+
+> **Implemented 2026-12-15** (`cdi/src/cdi-scripts/libs/indices.py`, `derive_indices.py`): pure `derive_spi`/`derive_sm`/`derive_evi2`/`derive_esi` + `spi3_accumulate`, each with a runnable self-check; the CLI writes `working_data/index/{PARAM}/{param}_{region}_{YYYYMM}.nc` (variable `index`). SPI reuses the NDMC toolkit's `calculate_monthly_spi` gamma fit. **Deferred (ponytail):** the measured EVI2 sensor offset (OQ-2/D-3) is NOT applied — `derive_indices._evi2_pick_sensor` selects VNP13A3 before the splice month and VJ113A3 from it on, with no offset; add the offset step if CDP-5 shows a significant splice discontinuity. SPI fits over the available history in-sample rather than a frozen out-of-sample window (correct, matches the NDMC code).
 
 ---
 

@@ -7,6 +7,21 @@ import os
 GRID_STEP = 0.05
 _STEP_MILLI = int(round(GRID_STEP * 1000.0))  # 50 thousandths of a degree
 
+# CDP-3/CDP-4 blocks default here so an older config (without derivation /
+# baseline / percentile) still runs the chain; an instance config overrides.
+_BLOCK_DEFAULTS = {
+    "derivation": {
+        "spi": {"accumulation_months": 3, "distribution": "gamma"},
+        "sm": {"layers_cm": [[0, 10], [10, 40], [40, 100]],
+               "weights": [0.1, 0.3, 0.6]},
+        "evi2": {"splice_month": "2026-11", "apply_sensor_offset": "auto"},
+        "esi": {"et": "total_evaporation", "pet": "potential_evaporation",
+                "status": "provisional"},
+    },
+    "baseline": {"years": 40, "end_year": None},  # end_year None = latest year
+    "percentile": {"method": "gaussian", "clip_sigma": 3, "min_years": 10},
+}
+
 
 def _axis(start, end, descending=False):
     """Inclusive cell-centre axis at exactly GRID_STEP spacing.
@@ -58,6 +73,10 @@ class ConfigParser:
         Returns:
             The requested configuration setting
         """
+        if parameter in _BLOCK_DEFAULTS:
+            block = {**_BLOCK_DEFAULTS[parameter],
+                     **self.config.get(parameter, {})}
+            return block[option] if option is not None else block
         if option is not None:
             return self.config[parameter][option]
         elif parameter == 'latitudes':
