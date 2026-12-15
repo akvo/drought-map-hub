@@ -1,6 +1,26 @@
 import json
 import os
 
+# The CDI runs on a fixed 0.05-degree grid (EPIC-2 D-5 / CDP-2 D-1). Defined
+# once here; netcdf_functions (DX/DY) and STEP_0303 (raster res) import it so
+# the step lives in a single place (CDP-2 technical AC).
+GRID_STEP = 0.05
+_STEP_MILLI = int(round(GRID_STEP * 1000.0))  # 50 thousandths of a degree
+
+
+def _axis(start, end, descending=False):
+    """Inclusive cell-centre axis at exactly GRID_STEP spacing.
+
+    Built from integer cell indices (thousandths of a degree) rather than
+    float stepping, so spacing is exactly 0.05 and the last cell is never
+    irregular. ``end`` is snapped to the nearest 0.05 cell from ``start``.
+    """
+    s = int(round(start * 1000.0))
+    e = int(round(end * 1000.0))
+    step = -_STEP_MILLI if descending else _STEP_MILLI
+    count = int(round((e - s) / step))  # whole 0.05 steps from start to end
+    return [round((s + i * step) * 0.001, 3) for i in range(count + 1)]
+
 
 class ConfigParser:
     """
@@ -41,20 +61,18 @@ class ConfigParser:
         if option is not None:
             return self.config[parameter][option]
         elif parameter == 'latitudes':
-            n_lat = int(self.config['bounds']['n_lat'] * 1000.0)
-            s_lat = int(self.config['bounds']['s_lat'] * 1000.0)
-            latitudes = []
-            for lat in range(n_lat, s_lat, -50):
-                latitudes.append(round(lat * 0.001, 3))
-            latitudes.append(round(self.config['bounds']['s_lat'], 3))
-            return latitudes
+            bounds = self.config['bounds']
+            return _axis(bounds['n_lat'], bounds['s_lat'], descending=True)
         elif parameter == 'longitudes':
-            w_lon = int(self.config['bounds']['w_lon'] * 1000.0)
-            e_lon = int(self.config['bounds']['e_lon'] * 1000.0)
-            longitudes = []
-            for lon in range(w_lon, e_lon, 50):
-                longitudes.append(round(lon * 0.001, 3))
-            longitudes.append(round(self.config['bounds']['e_lon'], 3))
-            return longitudes
+            bounds = self.config['bounds']
+            w_lon = bounds['w_lon']
+            e_lon = bounds['e_lon']
+            # w_lon > e_lon marks an antimeridian-crossing country (CDP-2 D-2,
+            # e.g. Fiji). Run the axis on a continuous 0-360 frame so it spans
+            # 177 -> 182 instead of producing an empty range; values past 180
+            # are intended and handled at raster export (CDP-6).
+            if w_lon > e_lon:
+                e_lon += 360.0
+            return _axis(w_lon, e_lon)
         else:
             return self.config[parameter]
