@@ -339,6 +339,64 @@ def test_mosaic_ignores_tiles_outside_the_bbox():
     assert not (data == 999.0).any()
 
 
+def test_mosaic_crossing_builds_a_continuous_0_360_axis():
+    # A crossing (Fiji-ish) bbox: the mosaic runs on one continuous 0-360 lon
+    # axis, regular across 180, and a tile covering the EAST side (negative
+    # longitude) is placed past 180 by the +360-shifted reproject (OQ-3/CDP-2).
+    import numpy as np
+    from math import radians, cos, floor
+
+    bbox = fs.Bounds(n_lat=-12.0, s_lat=-21.0, w_lon=176.5, e_lon=-177.5)
+    # (h, v) of a point on the east side (lon -179, lat -17), via the same
+    # sinusoidal forward the mosaic inverts.
+    lon_t, lat_t = -179.0, -17.0
+    x = fs._SINU_R * radians(lon_t) * cos(radians(lat_t))
+    y = fs._SINU_R * radians(lat_t)
+    h = int(floor((x - fs._SINU_X0) / fs._SINU_TILE_M))
+    v = int(floor((fs._SINU_Y0 - y) / fs._SINU_TILE_M))
+    tile = np.full((240, 240), 500.0)
+    data, lat, lon = fs._mosaic_sinusoidal_tiles(
+        [(tile, h, v)], bbox, nodata=-9999.0)
+    lon = np.asarray(lon)
+    steps = np.diff(lon)
+    assert np.allclose(steps, steps[0])        # regular across the seam
+    assert (lon > 180.0).any()                 # continuous past 180
+    assert lon[0] > 176.0 and lon[-1] < 183.0  # spans w_lon .. e_lon+360
+    assert (data != -9999.0).any()             # the east tile landed past 180
+
+
+def test_stitch_lon_joins_halves_onto_continuous_axis(tmp_path):
+    import numpy as np
+    import netCDF4
+
+    west, east, out = tmp_path / "w.nc", tmp_path / "e.nc", tmp_path / "o.nc"
+    lat = [-12.0, -12.1]
+    fs.write_grid_nc(west, {"v": np.array([[1.0, 2.0], [3.0, 4.0]])},
+                     lat, [179.85, 179.95], {})
+    fs.write_grid_nc(east, {"v": np.array([[5.0, 6.0], [7.0, 8.0]])},
+                     lat, [-179.95, -179.85], {})
+    fs._stitch_lon(west, east, out)
+    with netCDF4.Dataset(out) as ds:
+        lon = np.asarray(ds.variables["lon"][:])
+        v = np.asarray(ds.variables["v"][:])
+    # East lons shift +360 (180.05, 180.15): continuous, regular 0.1 step.
+    assert np.allclose(lon, [179.85, 179.95, 180.05, 180.15])
+    assert np.allclose(np.diff(lon), 0.1)
+    assert np.allclose(v, [[1, 2, 5, 6], [3, 4, 7, 8]])
+
+
+def test_stitch_lon_rejects_mismatched_lat(tmp_path):
+    import numpy as np
+
+    west, east, out = tmp_path / "w.nc", tmp_path / "e.nc", tmp_path / "o.nc"
+    fs.write_grid_nc(west, {"v": np.array([[1.0, 2.0]])},
+                     [-12.0], [179.9, 179.95], {})
+    fs.write_grid_nc(east, {"v": np.array([[5.0], [6.0]])},
+                     [-12.0, -12.1], [-179.9], {})
+    with pytest.raises(ValueError):
+        fs._stitch_lon(west, east, out)
+
+
 def test_earthdata_download_accepts_cloudfront_redirect(tmp_path, monkeypatch):
     # LP DAAC redirects the granule to its CloudFront CDN after URS auth.
     monkeypatch.setenv("EARTHDATA_USERNAME", "u")

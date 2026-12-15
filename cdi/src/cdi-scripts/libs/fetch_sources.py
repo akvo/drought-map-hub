@@ -91,21 +91,60 @@ def bounds_from_config(cfg: dict) -> Bounds:
     )
 
 
-def _require_non_crossing(bounds: Bounds, source: str) -> None:
-    """Fail loudly for antimeridian-crossing fetch bounds.
+def _fetch_windowed(core, year: int, month: int, bounds: Bounds, out: Path,
+                    sensor) -> Path:
+    """Run a single-window provider ``core`` over ``bounds``, handling the
+    antimeridian. ``core(year, month, pad, out, sensor)`` fetches ONE already
+    padded, non-crossing box and writes a grid NetCDF.
 
-    The per-month provider adapters each read ONE window and do not yet split
-    ``w_lon > e_lon`` via ``Bounds.split()`` (stitching the two halves per
-    provider is CDP-1 work). The grid/regrid side (``libs/regrid.py``) already
-    runs a continuous 0-360 frame. Guard here so a crossing country (e.g. Fiji)
-    fails with a clear message instead of a reversed CHIRPS/FLDAS window or a
-    negative-size VIIRS mosaic allocation.
+    Non-crossing: pad once, call core. Crossing (``w_lon > e_lon``, e.g. Fiji):
+    pad the whole box first, split it EXACTLY at 180 (so no half overpads the
+    seam), fetch each half, then stitch the two onto a continuous 0-360
+    longitude axis (CDP-2 D-2). The split halves share the provider's native
+    global lattice, so the stitched axis stays regular across 180.
     """
-    if bounds.crosses_antimeridian():
-        raise NotImplementedError(
-            f"{source} fetch does not yet split antimeridian-crossing bounds "
-            "(w_lon > e_lon); per-provider splitting via Bounds.split() is "
-            "CDP-1. The grid/regrid side already supports the 0-360 frame.")
+    pad = bounds.padded()
+    if not pad.crosses_antimeridian():
+        return core(year, month, pad, out, sensor)
+    west, east = pad.split()
+    tmp_w = out.with_suffix(".west.nc.tmp")
+    tmp_e = out.with_suffix(".east.nc.tmp")
+    try:
+        core(year, month, west, tmp_w, sensor)
+        core(year, month, east, tmp_e, sensor)
+        return _stitch_lon(tmp_w, tmp_e, out)
+    finally:
+        tmp_w.unlink(missing_ok=True)
+        tmp_e.unlink(missing_ok=True)
+
+
+def _stitch_lon(west_nc: Path, east_nc: Path, out: Path) -> Path:
+    """Concatenate two grid NetCDFs along longitude onto a continuous 0-360
+    axis: the west half keeps its [-180,180] longitudes, the east half is
+    shifted +360, and the arrays are joined west|east. Both must share the lat
+    axis and variables. Writes and returns ``out``."""
+    import numpy as np
+    import netCDF4
+
+    with netCDF4.Dataset(west_nc) as w, netCDF4.Dataset(east_nc) as e:
+        lat = np.asarray(w.variables["lat"][:], dtype="float64")
+        lat_e = np.asarray(e.variables["lat"][:], dtype="float64")
+        if lat.shape != lat_e.shape:
+            raise ValueError(
+                f"antimeridian halves have different lat grids "
+                f"({lat.shape} vs {lat_e.shape}); cannot stitch {out.name}")
+        lon_w = np.asarray(w.variables["lon"][:], dtype="float64")
+        lon_e = np.asarray(e.variables["lon"][:], dtype="float64") + 360.0
+        names = [n for n in w.variables if n not in ("lat", "lon")]
+        data = {}
+        for n in names:
+            aw = np.asarray(w.variables[n][:], dtype="float64")
+            ae = np.asarray(e.variables[n][:], dtype="float64")
+            data[n] = np.concatenate([aw, ae], axis=1)
+        attrs = {k: getattr(w, k) for k in w.ncattrs()}
+    lon = np.concatenate([lon_w, lon_e])
+    attrs["antimeridian"] = "stitched west|east onto a continuous 0-360 lon axis"
+    return write_grid_nc(out, data, lat, lon, attrs)
 
 
 # ---------------------------------------------------------------------------
@@ -279,18 +318,24 @@ class SourceNotAvailable(Exception):
 def fetch_chirps(year: int, month: int, bounds: Bounds, out: Path,
                  sensor=None) -> Path:
     """CHIRPS precip, windowed /vsicurl COG read (ported from the spike's
-    read_chirps_window; proven). Version from env (v3.0 default, OQ-2)."""
+    read_chirps_window; proven). Version from env (v3.0 default, OQ-2).
+    Antimeridian-crossing bounds are split at 180 and stitched by
+    _fetch_windowed."""
+    return _fetch_windowed(_chirps_window, year, month, bounds, out, sensor)
+
+
+def _chirps_window(year: int, month: int, pad: Bounds, out: Path,
+                   sensor=None) -> Path:
+    """CHIRPS for one already-padded, non-crossing box ``pad``."""
     import numpy as np
     import rasterio
     from rasterio.errors import RasterioIOError
     from rasterio.windows import from_bounds as window_from_bounds
     import time
 
-    _require_non_crossing(bounds, "CHIRPS")
     version = source_env("CHIRPS_VERSION")
     url = source_env("CHIRPS_URL_TEMPLATE").format(
         version=version, year=year, month=month)
-    pad = bounds.padded()
     left = pad.w_lon - GRID_STEP / 2
     right = pad.e_lon + GRID_STEP / 2
     top = pad.n_lat + GRID_STEP / 2
@@ -336,16 +381,35 @@ def fetch_era5land_year(year: int, months: "list[int]", bounds: Bounds,
     one raw per-month file (§3 output contract). Ported from the spike's
     fetch_era5land, which already batched years × months in one request.
 
-    NEEDS a live CDS key + accepted ERA5-Land licence to run end to end.
+    Antimeridian-crossing bounds issue two CDS requests (the `area` box cannot
+    wrap 180), west and east, and each month is stitched onto a continuous
+    0-360 longitude axis. NEEDS a live CDS key + accepted ERA5-Land licence.
     """
+    pad = bounds.padded()
+    if not pad.crosses_antimeridian():
+        tmp = _era5_download(year, months, pad, raw_dir, "")
+        try:
+            return _era5_write_months([tmp], year, months, raw_dir, region, pad)
+        finally:
+            tmp.unlink(missing_ok=True)
+    west, east = pad.split()
+    tmps = [_era5_download(year, months, west, raw_dir, ".west"),
+            _era5_download(year, months, east, raw_dir, ".east")]
+    try:
+        return _era5_write_months(tmps, year, months, raw_dir, region, pad)
+    finally:
+        for tmp in tmps:
+            tmp.unlink(missing_ok=True)
+
+
+def _era5_download(year: int, months: "list[int]", area: Bounds,
+                   raw_dir: Path, suffix: str) -> Path:
+    """One CDS retrieve for a non-crossing `area` box; returns the temp file."""
     import cdsapi
-    import numpy as np
-    import netCDF4
 
     key = _require_env("ECMWF_API_KEY")
     url = source_env("ECMWF_API_URL")
     variables = [v.strip() for v in source_env("ERA5_VARIABLES").split(",")]
-    pad = bounds.padded()
     request = {
         "product_type": ["monthly_averaged_reanalysis"],
         "variable": variables,
@@ -354,15 +418,15 @@ def fetch_era5land_year(year: int, months: "list[int]", bounds: Bounds,
         "time": ["00:00"],
         "data_format": "netcdf",
         "download_format": "unarchived",
-        "area": [pad.n_lat, pad.w_lon, pad.s_lat, pad.e_lon],
+        "area": [area.n_lat, area.w_lon, area.s_lat, area.e_lon],
     }
     client = cdsapi.Client(url=url, key=key, quiet=True, progress=False)
-    year_tmp = raw_dir / "ESI" / f".era5land_{year}.nc.tmp"
-    year_tmp.parent.mkdir(parents=True, exist_ok=True)
+    tmp = raw_dir / "ESI" / f".era5land_{year}{suffix}.nc.tmp"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
     try:
-        client.retrieve(source_env("ERA5_DATASET"), request, str(year_tmp))
+        client.retrieve(source_env("ERA5_DATASET"), request, str(tmp))
     except Exception as exc:  # noqa: BLE001 — clean, non-leaking message
-        year_tmp.unlink(missing_ok=True)
+        tmp.unlink(missing_ok=True)
         msg = str(exc)
         if "licence" in msg.lower() or "license" in msg.lower():
             raise SystemExit(
@@ -370,34 +434,53 @@ def fetch_era5land_year(year: int, months: "list[int]", bounds: Bounds,
                 "not accepted the ERA5-Land licence."
             ) from exc
         raise SystemExit(f"CDS request failed: {msg[:300]}") from exc
+    return tmp
 
+
+def _era5_write_months(tmps: "list[Path]", year: int, months: "list[int]",
+                       raw_dir: Path, region: str, pad: Bounds) -> "list[Path]":
+    """Slice the CDS year file(s) into one raw per-month file. With two halves
+    (west, east) each month is concatenated along longitude, the east half
+    shifted +360 onto the continuous 0-360 axis."""
+    import numpy as np
+    import netCDF4
+
+    want = set(months)
     written = []
+    dss = [netCDF4.Dataset(t, "r") for t in tmps]
     try:
-        with netCDF4.Dataset(year_tmp, "r") as ds:
-            tname = "valid_time" if "valid_time" in ds.variables else "time"
-            tvar = ds.variables[tname]
-            times = netCDF4.num2date(tvar[:], tvar.units,
-                                     getattr(tvar, "calendar", "standard"))
-            lat = np.asarray(_coord(ds, ("latitude", "lat"))[:], dtype="float64")
-            lon = np.asarray(_coord(ds, ("longitude", "lon"))[:], dtype="float64")
-            e_var = _coord(ds, ("e", "total_evaporation"))
-            pev_var = _coord(ds, ("pev", "potential_evaporation"))
-            want = set(months)
-            for i, t in enumerate(times):
-                if t.month not in want:
-                    continue
-                out = output_path(raw_dir, "esi", region, year, t.month)
-                e = np.asarray(e_var[i, :, :], dtype="float64")
-                pev = np.asarray(pev_var[i, :, :], dtype="float64")
-                written.append(write_grid_nc(out, {"e": e, "pev": pev},
-                                             lat, lon, {
-                    "source_product": source_env("ERA5_DATASET"),
-                    "source_granule": f"cds {year}-{t.month:02d}",
-                    "fetched_at": _utcnow(),
-                    "bbox": _bbox_attr(pad),
-                }))
+        tname = "valid_time" if "valid_time" in dss[0].variables else "time"
+        tvar = dss[0].variables[tname]
+        times = netCDF4.num2date(tvar[:], tvar.units,
+                                 getattr(tvar, "calendar", "standard"))
+        lat = np.asarray(_coord(dss[0], ("latitude", "lat"))[:], dtype="float64")
+        # West half keeps its lon; later halves (east) shift +360 (continuous).
+        lon_parts = []
+        for k, ds in enumerate(dss):
+            lk = np.asarray(_coord(ds, ("longitude", "lon"))[:], dtype="float64")
+            lon_parts.append(lk + (360.0 if k else 0.0))
+        lon = np.concatenate(lon_parts)
+        e_vars = [_coord(ds, ("e", "total_evaporation")) for ds in dss]
+        pev_vars = [_coord(ds, ("pev", "potential_evaporation")) for ds in dss]
+        for i, t in enumerate(times):
+            if t.month not in want:
+                continue
+            e = np.concatenate(
+                [np.asarray(ev[i, :, :], dtype="float64") for ev in e_vars],
+                axis=1)
+            pev = np.concatenate(
+                [np.asarray(pv[i, :, :], dtype="float64") for pv in pev_vars],
+                axis=1)
+            out = output_path(raw_dir, "esi", region, year, t.month)
+            written.append(write_grid_nc(out, {"e": e, "pev": pev}, lat, lon, {
+                "source_product": source_env("ERA5_DATASET"),
+                "source_granule": f"cds {year}-{t.month:02d}",
+                "fetched_at": _utcnow(),
+                "bbox": _bbox_attr(pad),
+            }))
     finally:
-        year_tmp.unlink(missing_ok=True)
+        for ds in dss:
+            ds.close()
     return written
 
 
@@ -406,17 +489,23 @@ def fetch_fldas(year: int, month: int, bounds: Bounds, out: Path,
     """FLDAS soil moisture via Earthdata Cloud OPeNDAP DAP4, bbox-subset at the
     source (45 KB/month, measured). NEEDS LIVE EARTHDATA CREDENTIALS to verify
     — the DAP4 index-range constraint and auth flow are implemented from the
-    design, not yet run end to end.
+    design. Antimeridian-crossing bounds are split and stitched by
+    _fetch_windowed."""
+    return _fetch_windowed(_fldas_window, year, month, bounds, out, sensor)
+
+
+def _fldas_window(year: int, month: int, pad: Bounds, out: Path,
+                  sensor=None) -> Path:
+    """FLDAS for one already-padded, non-crossing box ``pad``.
 
     ponytail: single DAP4 request; the index-range constraint (`ce`) is built
-    from the padded bbox against the FLDAS 0.1° global grid.
+    from the bbox against the FLDAS 0.1° global grid.
     """
     import numpy as np
     import netCDF4
 
-    _require_non_crossing(bounds, "FLDAS")
     granule = f"FLDAS_NOAH01_C_GL_M.A{year}{month:02d}.001.nc"
-    ce = _fldas_constraint(bounds.padded())
+    ce = _fldas_constraint(pad)
     url = source_env("FLDAS_URL_TEMPLATE").format(granule=granule, ce=ce)
     _check_host(url)
     tmp = out.with_suffix(out.suffix + ".tmp")
@@ -436,7 +525,7 @@ def fetch_fldas(year: int, month: int, bounds: Bounds, out: Path,
         "source_product": "FLDAS_NOAH01_C_GL_M.001",
         "source_granule": granule,
         "fetched_at": _utcnow(),
-        "bbox": _bbox_attr(bounds.padded()),
+        "bbox": _bbox_attr(pad),
     })
 
 
@@ -479,9 +568,16 @@ def _mosaic_sinusoidal_tiles(tiles, bbox, nodata: float):
     geotransform, so each tile's sinusoidal grid is rebuilt from its id.
     Nearest resampling relabels pixels with real coordinates, no
     interpolation; ``nodata`` is preserved and tiles merge keeping valid pixels
-    (adjacent tile
-    footprints barely overlap). Returns (data, lat, lon) on a ~1 km (1/120°)
-    grid clipped to ``bbox``; tiles that fall outside it contribute nothing.
+    (adjacent tile footprints barely overlap). Returns (data, lat, lon) on a
+    ~1 km (1/120°) grid clipped to ``bbox``; tiles outside it contribute
+    nothing.
+
+    Antimeridian (``bbox.w_lon > e_lon``): the output runs on one CONTINUOUS
+    0-360 longitude axis (w_lon … e_lon+360). Each tile is reprojected twice —
+    once with the destination origin at ``w_lon`` (places tiles whose longitudes
+    sit in [w_lon,180]) and once at ``w_lon-360`` (places the negative-longitude
+    tiles east of 180 at the matching column) — and the valid pixels of both
+    merge, so the seam at 180 has no gap or overlap.
     """
     import numpy as np
     from rasterio.crs import CRS
@@ -489,9 +585,13 @@ def _mosaic_sinusoidal_tiles(tiles, bbox, nodata: float):
     from rasterio.warp import Resampling, reproject
 
     step = _VIIRS_DEG
-    nlon = int(round((bbox.e_lon - bbox.w_lon) / step))
+    crosses = bbox.crosses_antimeridian()
+    e_lon = bbox.e_lon + 360.0 if crosses else bbox.e_lon
+    nlon = int(round((e_lon - bbox.w_lon) / step))
     nlat = int(round((bbox.n_lat - bbox.s_lat) / step))
-    dst_t = Affine(step, 0.0, bbox.w_lon, 0.0, -step, bbox.n_lat)
+    # One dst origin normally; add a +360-shifted frame for crossing mosaics so
+    # negative-longitude tiles land in the right continuous columns.
+    origins = [bbox.w_lon] + ([bbox.w_lon - 360.0] if crosses else [])
     src_crs = CRS.from_proj4(_SINU_PROJ4)
     out = np.full((nlat, nlon), nodata, dtype="float64")
     # ponytail: each tile reprojects into a full-bbox float64 scratch array, so
@@ -504,15 +604,17 @@ def _mosaic_sinusoidal_tiles(tiles, bbox, nodata: float):
         y_max = _SINU_Y0 - v * _SINU_TILE_M
         src_t = Affine(_SINU_TILE_M / nx, 0.0, x_min,
                        0.0, -_SINU_TILE_M / ny, y_max)
-        tile = np.full((nlat, nlon), nodata, dtype="float64")
-        reproject(
-            source=np.ascontiguousarray(arr), destination=tile,
-            src_transform=src_t, src_crs=src_crs,
-            dst_transform=dst_t, dst_crs="EPSG:4326",
-            src_nodata=nodata, dst_nodata=nodata,
-            resampling=Resampling.nearest)
-        mask = tile != nodata
-        out[mask] = tile[mask]
+        for origin in origins:
+            dst_t = Affine(step, 0.0, origin, 0.0, -step, bbox.n_lat)
+            tile = np.full((nlat, nlon), nodata, dtype="float64")
+            reproject(
+                source=np.ascontiguousarray(arr), destination=tile,
+                src_transform=src_t, src_crs=src_crs,
+                dst_transform=dst_t, dst_crs="EPSG:4326",
+                src_nodata=nodata, dst_nodata=nodata,
+                resampling=Resampling.nearest)
+            mask = tile != nodata
+            out[mask] = tile[mask]
     lon = [bbox.w_lon + step * (i + 0.5) for i in range(nlon)]
     lat = [bbox.n_lat - step * (j + 0.5) for j in range(nlat)]
     return out, lat, lon
@@ -524,14 +626,28 @@ def fetch_viirs(year: int, month: int, bounds: Bounds, out: Path,
     granule search → tile download → EVI2 extract), each georeferenced from its
     tile id and mosaicked onto one lat/lon grid (CDP-2 OQ-3). NEEDS LIVE
     EARTHDATA CREDENTIALS. Sensor chosen by the caller via viirs_sensors_for().
+
+    Antimeridian-crossing bounds are handled directly: CMR is queried per side
+    (its bounding_box cannot wrap 180) and the mosaic places every tile onto one
+    continuous 0-360 grid, so no split/stitch of the output is needed.
     """
     import numpy as np
     import rasterio
 
-    _require_non_crossing(bounds, "VIIRS")
     short_name = sensor or VIIRS_PRIMARY
     pad = bounds.padded()
-    granule_urls = _cmr_granules(short_name, year, month, pad)
+    # CMR bounding_box cannot cross the antimeridian, so query each side (a
+    # non-crossing box returns [pad]) and merge the granule lists.
+    granule_urls = []
+    for sb in pad.split():
+        try:
+            granule_urls += _cmr_granules(short_name, year, month, sb)
+        except SourceNotAvailable:
+            continue  # one side may be all ocean / unpublished; need only one
+    granule_urls = list(dict.fromkeys(granule_urls))  # dedup, keep order
+    if not granule_urls:
+        raise SourceNotAvailable(f"CMR found no {short_name} granule for "
+                                 f"{year}-{month:02d}")
     out.parent.mkdir(parents=True, exist_ok=True)
     tiles = []
     for gurl in granule_urls:
