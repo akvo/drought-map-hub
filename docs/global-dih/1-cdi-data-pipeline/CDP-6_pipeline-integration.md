@@ -5,8 +5,19 @@
 **Task ID**: CDP-6 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
-**Status**: Draft. **Starts only after CDP-5 passes.**
+**Status**: Core wiring implemented (2026-12-15). The Eswatini production cutover still waits on CDP-5 + partner sign-off (D-2).
 **Repo affected**: `drought-map-hub` → `cdi/` (after the [CDP-0](CDP-0_port-eswatini-pipeline.md) port; file/line refs to existing code point at the `eswatini-droughtmap-hub-cdi` source until then)
+
+> **Implemented 2026-12-15** — the in-house chain is now the only path:
+> - `STEP_0000_execute_all_steps.py` runs regrid (CDP-2) → derive (CDP-3) → STEP_0110 (CDP-4) → 0301 → 0302 → 0303; the NDMC-GeoTIFF `STEP_0100` ingest is no longer called (the script is kept for the CDP-5 Southern-Africa reference path and its integration test).
+> - `job.sh rebuild-baseline <year>` added (manual vintage roll-forward).
+> - `cleanup_output_data` already rebuilt only `output_data/`, so the `input_data/raw/` and `working_data/{regrid,index,baseline}/` caches persist — no change needed.
+> - Dead code removed: `STEP_0104`, `STEP_0204`, `libs/subgrid_calculations.py`, `libs/hdf_functions.py`, `libs/statistics_operations.py` (incl. `rank_parameter`, superseded by CDP-4). All were unreferenced by the live or new chain and by the tests.
+> - Product profile: `STEP_0303` tags each GeoTIFF `product: spi_only|cdi` (D-7).
+> - Onboarding runbook written: [docs/onboarding-a-country.md](../../../onboarding-a-country.md).
+> - `working_data/{regrid,index,baseline}/.gitignore` keep the dirs, ignore generated files.
+>
+> **Deferred:** the NDMC crawl helpers in `utils.sh` (`check_and_create_download_log_ndmc`, `DOWNLOAD_NDMC_*`) are now unreferenced by `job.sh` but left in place as harmless dead shell (lift to `cdi/src/validation/` or delete in a later cleanup); no `FinalMapOutput-*` / `h4toh5convert` binaries remain to remove.
 
 ---
 

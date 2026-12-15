@@ -143,6 +143,13 @@ class NetCDFtoTIFF:
         data_date = origin_date + timedelta(days=time)
         return data_date.strftime('%Y%m')
 
+    def __product_profile(self):
+        """EPIC-2 D-7: 'spi_only' when SPI is the sole weighted input (atoll
+        states with no usable ESI/EVI2/SM baseline), else 'cdi'. Written into
+        the GeoTIFF tags so the hub can label a rainfall-only map accordingly."""
+        positive = sorted(p for p, w in self.__cdi_weights.items() if w > 0)
+        return "spi_only" if positive == ["spi"] else "cdi"
+
     def __export_geotiffs(self):
         """
         This function takes the loaded NetCDF data and generates a GeoTiff image for each date requested
@@ -169,6 +176,8 @@ class NetCDFtoTIFF:
                 )
                 # write the data to the image #
                 output.write(self.__data[t].astype(rasterio.float32), 1)
+                # EPIC-2 D-7 product profile: the hub labels the map from this.
+                output.update_tags(product=self.__product_profile())
         except IOError:
             raise
         except Exception:

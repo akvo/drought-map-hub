@@ -42,6 +42,20 @@ source ./job_04_sync_to_portal.sh
 
 echo "Running pipeline in MODE=${MODE}"
 
+# Yearly baseline roll-forward (CDP-4 / CDP-6): freeze a new vintage and exit.
+# Manual, explicit, needs an approval before the new vintage goes live — never
+# on the schedule. Runs on the index cache already on disk; no fetch, no export.
+if [ "$MODE" = "rebuild-baseline" ]; then
+    END_YEAR="${2:?Usage: job.sh rebuild-baseline <year>, e.g. 2026}"
+    activate_python_env
+    PY=$(python_bin) || { echo "No Python interpreter."; exit 1; }
+    ( cd ../cdi-scripts && "${PY}" -u STEP_0110_compute_inhouse_percentiles.py \
+        --rebuild-baseline --end-year "${END_YEAR}" )
+    rc=$?
+    deactivate_python_env
+    exit $rc
+fi
+
 # Exit if wget, pup, and curl aren't available
 for cmd in wget pup curl; do
     if ! command -v $cmd &>/dev/null; then
