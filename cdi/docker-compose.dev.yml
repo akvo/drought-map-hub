@@ -10,6 +10,7 @@ services:
     volumes:
       - ./src:/app/src
       - ./input_data:/app/input_data
+      - ./working_data:/app/working_data
       - ./output_data:/app/output_data
       - ./logs:/app/logs
       # Mount the whole config dir (not the single JSON as .conf): change-cdi-*.sh
@@ -17,6 +18,12 @@ services:
       # scripts' .conf at run start. A single-file bind mount breaks both.
       - ./config:/app/config
       - ./.env:/app/.env
+    # Load every .env var into the container so scripts run directly (e.g.
+    # `python fetch_raw.py`) see the Earthdata/ECMWF/GeoNode creds and source
+    # endpoints — the dev stack is what `run.sh mode=dev` uses, so it needs the
+    # same env as prod (the .env bind mount stays for the job_*.sh wrappers).
+    env_file:
+      - ./.env
     working_dir: /app
     # Don't run the script immediately; let user exec into container
     command: ["sleep", "infinity"]

@@ -117,12 +117,32 @@ def regrid(src, var, method, bounds, nodata=NODATA):
         src_lon = np.asarray(ds.variables["lon"][:], dtype="float64")
         data = np.asarray(ds.variables[var][:], dtype="float64")
 
+    _assert_geographic(src_lat, src_lon, src)
     dst_lat, dst_lon = _config_axes(bounds)
     return regrid_array(
         data, src_lat, src_lon,
         np.asarray(dst_lat), np.asarray(dst_lon),
         method, nodata=nodata,
     )
+
+
+def _assert_geographic(lat, lon, src):
+    """Reject a source whose lat/lon are not geographic degrees.
+
+    Pre-fix VIIRS files carried pixel-index coordinates (0.5 … 1199.5) because
+    the HDF5 subdataset had no geotransform; fetch_raw.py skips such nonempty
+    cached files unless forced, so a plain upgrade would feed them here and
+    silently produce an empty or wrong regrid. Fail with an actionable refetch
+    message instead (CDP-2 OQ-3 fixed the writer).
+    """
+    if lat.size == 0 or lon.size == 0:
+        return
+    if (abs(lat).max() > 90.0 or lon.min() < -180.0 or lon.max() > 360.0):
+        raise ValueError(
+            f"{Path(src).name} has non-geographic coordinates (lat max "
+            f"{abs(lat).max():.1f}, lon [{lon.min():.1f}, {lon.max():.1f}]); "
+            "it predates the VIIRS georeferencing fix. Refetch and regrid with "
+            "--force (regrid_raw.py --force / fetch_raw.py --force).")
 
 
 def _config_axes(bounds):

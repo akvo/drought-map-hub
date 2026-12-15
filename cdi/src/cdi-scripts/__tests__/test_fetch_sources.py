@@ -201,6 +201,32 @@ def test_cmr_granules_raises_when_no_granule(monkeypatch):
         fs._cmr_granules("VNP13A3", 2020, 6, ESWATINI)
 
 
+def test_cmr_granules_paginates_past_a_full_page(monkeypatch):
+    # A full first page (100 granules) must not stop the search: the second
+    # (short) page is fetched too, so all 102 tiles are returned, not 100.
+    full = {"feed": {"entry": [
+        {"links": [{"href":
+         f"https://data.lpdaac.earthdatacloud.nasa.gov/t{i}.h5"}]}
+        for i in range(100)]}}
+    short = {"feed": {"entry": [
+        {"links": [{"href": "https://data.lpdaac.earthdatacloud.nasa.gov/a.h5"}]},
+        {"links": [{"href": "https://data.lpdaac.earthdatacloud.nasa.gov/b.h5"}]},
+    ]}}
+    pages = [full, short]
+    calls = {"n": 0}
+
+    def fake_get(*a, **k):
+        page = pages[min(calls["n"], len(pages) - 1)]
+        calls["n"] += 1
+        return _Resp(json_data=page)
+
+    monkeypatch.setattr(fs, "source_env", lambda k: "https://cmr/g.json")
+    import requests
+    monkeypatch.setattr(requests, "get", fake_get)
+    urls = fs._cmr_granules("VNP13A3", 2020, 6, ESWATINI)
+    assert len(urls) == 102 and calls["n"] == 2
+
+
 def test_earthdata_download_refuses_offlist_redirect(tmp_path, monkeypatch):
     monkeypatch.setenv("EARTHDATA_USERNAME", "u")
     monkeypatch.setenv("EARTHDATA_PASSWORD", "p")
@@ -251,6 +277,22 @@ def test_pick_evi2_subdataset_matches_field_not_grid():
 def test_pick_evi2_subdataset_raises_when_absent():
     with pytest.raises(RuntimeError):
         fs._pick_evi2_subdataset(['HDF5:"f.h5"://x/Data Fields/1 km monthly NDVI'])
+
+
+def test_pick_reliability_subdataset_matches_field_not_grid():
+    subs = [
+        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data Fields/1 km monthly EVI2',
+        'HDF5:"f.h5"://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data Fields/1 km monthly pixel reliability',
+    ]
+    assert fs._pick_reliability_subdataset(subs).endswith("pixel reliability")
+
+
+def test_pick_reliability_subdataset_raises_when_absent():
+    with pytest.raises(RuntimeError):
+        fs._pick_reliability_subdataset(
+            ['HDF5:"f.h5"://x/Data Fields/1 km monthly EVI2'])
 
 
 def test_parse_viirs_tile_reads_hv_from_granule_name():

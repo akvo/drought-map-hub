@@ -7,6 +7,7 @@ services:
     container_name: cdi
     volumes:
       - input_data:/app/input_data
+      - working_data:/app/working_data
       - output_data:/app/output_data
       - logs:/app/logs
       # Mount the whole config dir (not the single JSON as .conf): change-cdi-*.sh
@@ -28,5 +29,6 @@ services:
 # In Production, use named volumes to persist data
 volumes:
   input_data:
+  working_data:  # fetch_raw -> regrid/index/baseline stages (resumability)
   output_data:
   logs:

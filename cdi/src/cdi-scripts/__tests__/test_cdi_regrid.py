@@ -131,3 +131,21 @@ def test_regrid_file_writes_all_variables_on_config_grid(tmp_path):
             arr = np.asarray(ds.variables[v][:])
             assert arr.shape == (2, 4)          # config 0.05 deg window
             assert np.allclose(arr, 2.0)
+
+
+def test_assert_geographic_rejects_pixel_index_coordinates():
+    # Pre-fix VIIRS cache had pixel-index coords (0.5..1199.5); regrid must
+    # refuse them with an actionable error, not silently produce garbage (C4).
+    from libs.regrid import _assert_geographic
+
+    idx = np.arange(0.5, 1200.5)  # 0.5, 1.5, ... 1199.5
+    with pytest.raises(ValueError):
+        _assert_geographic(idx, idx, "evi2_legacy.nc")
+
+
+def test_assert_geographic_accepts_real_degrees():
+    from libs.regrid import _assert_geographic
+
+    lat = np.array([-22.0, -22.05, -22.10])
+    lon = np.array([14.0, 14.05, 14.10])
+    _assert_geographic(lat, lon, "evi2_ok.nc")  # must not raise

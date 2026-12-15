@@ -91,6 +91,23 @@ def bounds_from_config(cfg: dict) -> Bounds:
     )
 
 
+def _require_non_crossing(bounds: Bounds, source: str) -> None:
+    """Fail loudly for antimeridian-crossing fetch bounds.
+
+    The per-month provider adapters each read ONE window and do not yet split
+    ``w_lon > e_lon`` via ``Bounds.split()`` (stitching the two halves per
+    provider is CDP-1 work). The grid/regrid side (``libs/regrid.py``) already
+    runs a continuous 0-360 frame. Guard here so a crossing country (e.g. Fiji)
+    fails with a clear message instead of a reversed CHIRPS/FLDAS window or a
+    negative-size VIIRS mosaic allocation.
+    """
+    if bounds.crosses_antimeridian():
+        raise NotImplementedError(
+            f"{source} fetch does not yet split antimeridian-crossing bounds "
+            "(w_lon > e_lon); per-provider splitting via Bounds.split() is "
+            "CDP-1. The grid/regrid side already supports the 0-360 frame.")
+
+
 # ---------------------------------------------------------------------------
 # Month range + gap detection (D-7: resume = fetch only missing months).
 # ---------------------------------------------------------------------------
@@ -269,6 +286,7 @@ def fetch_chirps(year: int, month: int, bounds: Bounds, out: Path,
     from rasterio.windows import from_bounds as window_from_bounds
     import time
 
+    _require_non_crossing(bounds, "CHIRPS")
     version = source_env("CHIRPS_VERSION")
     url = source_env("CHIRPS_URL_TEMPLATE").format(
         version=version, year=year, month=month)
@@ -396,6 +414,7 @@ def fetch_fldas(year: int, month: int, bounds: Bounds, out: Path,
     import numpy as np
     import netCDF4
 
+    _require_non_crossing(bounds, "FLDAS")
     granule = f"FLDAS_NOAH01_C_GL_M.A{year}{month:02d}.001.nc"
     ce = _fldas_constraint(bounds.padded())
     url = source_env("FLDAS_URL_TEMPLATE").format(granule=granule, ce=ce)
@@ -431,6 +450,17 @@ def _pick_evi2_subdataset(subdatasets: "list[str]") -> str:
     raise RuntimeError(f"no EVI2 subdataset in granule; found {subdatasets}")
 
 
+def _pick_reliability_subdataset(subdatasets: "list[str]") -> str:
+    """The per-pixel reliability (QC) layer among the granule's subdatasets.
+    Like the EVI2 picker, match on the field name ("... pixel reliability"),
+    not the grid path, which differs across VNP13A3/VJ113A3."""
+    for sds in subdatasets:
+        if sds.rstrip().lower().endswith("pixel reliability"):
+            return sds
+    raise RuntimeError(
+        f"no pixel-reliability subdataset in granule; found {subdatasets}")
+
+
 def _parse_viirs_tile(name: str) -> "tuple[int, int]":
     """(h, v) sinusoidal tile indices from a VIIRS granule name (hHHvVV)."""
     import re
@@ -464,6 +494,10 @@ def _mosaic_sinusoidal_tiles(tiles, bbox, nodata: float):
     dst_t = Affine(step, 0.0, bbox.w_lon, 0.0, -step, bbox.n_lat)
     src_crs = CRS.from_proj4(_SINU_PROJ4)
     out = np.full((nlat, nlon), nodata, dtype="float64")
+    # ponytail: each tile reprojects into a full-bbox float64 scratch array, so
+    # peak memory is ~2 * nlat * nlon * 8 bytes. Fine for national extents
+    # (padded 0.5deg); for a pathological multi-continent box, switch to a
+    # per-tile destination window and merge incrementally.
     for arr, h, v in tiles:
         ny, nx = arr.shape
         x_min = _SINU_X0 + h * _SINU_TILE_M
@@ -494,6 +528,7 @@ def fetch_viirs(year: int, month: int, bounds: Bounds, out: Path,
     import numpy as np
     import rasterio
 
+    _require_non_crossing(bounds, "VIIRS")
     short_name = sensor or VIIRS_PRIMARY
     pad = bounds.padded()
     granule_urls = _cmr_granules(short_name, year, month, pad)
@@ -508,12 +543,20 @@ def fetch_viirs(year: int, month: int, bounds: Bounds, out: Path,
             # EVI2 subdataset; the grid name varies across VIIRS products, so
             # match the field name rather than hardcode the grid path.
             with rasterio.open(str(raw_tile)) as container:
-                evi2_sds = _pick_evi2_subdataset(container.subdatasets)
+                subds = container.subdatasets
+                evi2_sds = _pick_evi2_subdataset(subds)
+                qc_sds = _pick_reliability_subdataset(subds)
             with rasterio.open(evi2_sds) as src:
                 arr = src.read(1).astype("float64")
+            with rasterio.open(qc_sds) as src:
+                qc = src.read(1)
         finally:
             raw_tile.unlink(missing_ok=True)  # raw tile removed after extract
         arr = np.where(arr <= -15000, -9999.0, arr)  # VNP13A3/VJ113A3 fill
+        # Pixel reliability: 0 good, 1 marginal, 2 snow/ice, 3 cloudy, -1 fill.
+        # Reject everything but good/marginal to nodata BEFORE the area-mean, so
+        # bad 1 km pixels never enter the aggregate (CDP-3 cannot undo it after).
+        arr = np.where(np.isin(qc, (0, 1)), arr, -9999.0)
         tiles.append((arr, h, v))
     # HDF5 subdatasets have no geotransform, so coordinates come from the tile
     # ids; all tiles are mosaicked onto one bbox grid (CDP-2 OQ-3).
@@ -655,30 +698,40 @@ def _earthdata_download(url: str, out: Path) -> None:
 def _cmr_granules(short_name: str, year: int, month: int,
                   bounds: Bounds) -> "list[str]":
     """Every .h5 granule URL covering (year, month) + bbox — one per sinusoidal
-    tile. NEEDS LIVE verification (OQ-4 kept tile download over OPeNDAP)."""
+    tile. Pages through ALL matches (CMR caps page_size at 2000), so a bbox with
+    more tiles than one page still gets full coverage rather than a silent
+    truncation. NEEDS LIVE verification (OQ-4 kept tile download over OPeNDAP)."""
     import requests
-    params = {
+    page_size = 100
+    url = source_env("VIIRS_CMR_URL")
+    base = {
         "short_name": short_name,
         "version": "002",
         "temporal": f"{year}-{month:02d}-01T00:00:00Z,"
                     f"{year}-{month:02d}-28T23:59:59Z",
         "bounding_box": f"{bounds.w_lon},{bounds.s_lat},"
                         f"{bounds.e_lon},{bounds.n_lat}",
-        "page_size": 100,  # all tiles covering the bbox for the month
+        "page_size": page_size,
     }
-    resp = requests.get(source_env("VIIRS_CMR_URL"), params=params, timeout=60)
-    resp.raise_for_status()
-    entries = resp.json().get("feed", {}).get("entry", [])
-    if not entries:
+    urls, seen = [], 0
+    page_num = 1
+    while True:
+        resp = requests.get(url, params={**base, "page_num": page_num},
+                            timeout=60)
+        resp.raise_for_status()
+        entries = resp.json().get("feed", {}).get("entry", [])
+        seen += len(entries)
+        for entry in entries:
+            for link in entry.get("links", []):
+                if link.get("href", "").endswith(".h5"):
+                    urls.append(link["href"])
+                    break
+        if len(entries) < page_size:  # last page reached
+            break
+        page_num += 1
+    if seen == 0:
         raise SourceNotAvailable(f"CMR found no {short_name} granule for "
                                  f"{year}-{month:02d}")
-    urls = []
-    for entry in entries:
-        for link in entry.get("links", []):
-            href = link.get("href", "")
-            if href.endswith(".h5"):
-                urls.append(href)
-                break
     if not urls:
         raise RuntimeError(f"no .h5 link in CMR granules for {short_name}")
     return urls
