@@ -14,6 +14,13 @@ services:
       # scripts' .conf at run start. A single-file bind mount breaks both.
       - ./config:/app/config
       - ./.env:/app/.env
+    # Load every var from .env into the container environment, so scripts run
+    # directly (e.g. `python fetch_raw.py`) see the Earthdata/ECMWF/GeoNode
+    # creds and source endpoints — not only the job_*.sh wrappers that export
+    # .env themselves. The .env bind mount above stays: those wrappers still
+    # read the file. env_file tracks .env automatically, so no var is missed.
+    env_file:
+      - ./.env
     working_dir: /app
     # Don't run the script immediately; let user exec into container
     command: ["sleep", "infinity"]
