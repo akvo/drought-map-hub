@@ -190,7 +190,9 @@ const ChoroplethLayer = ({ layer, onAdminSelect, selectedId }) => {
 
 const asFeatureCollection = (data) => {
   if (data?.type !== "Topology") {
-    return data;
+    // Plain GeoJSON passthrough — unwrap it too, so dateline-crossing zones
+    // render on one continuous frame like the TopoJSON branch below.
+    return data ? unwrapAntimeridian(data) : data;
   }
   const objectKey = Object.keys(data.objects || {})[0];
   if (!objectKey) {

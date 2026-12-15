@@ -167,7 +167,16 @@ export const calculateBoundingBox = (geojsonData) => {
     }
   };
 
-  (geojsonData?.features || []).forEach((f) => walk(f?.geometry?.coordinates));
+  const walkGeom = (geom) => {
+    if (!geom) return;
+    if (geom.type === "GeometryCollection") {
+      (geom.geometries || []).forEach(walkGeom);
+    } else {
+      walk(geom.coordinates);
+    }
+  };
+
+  (geojsonData?.features || []).forEach((f) => walkGeom(f?.geometry));
   if (!Number.isFinite(minLat)) return null;
 
   const crosses = max360 - min360 < maxLon - minLon;
@@ -209,9 +218,15 @@ export const unwrapAntimeridian = (geojson) => {
     }
     coords.forEach(shift);
   };
-  (geojson.features || []).forEach((f) => {
-    if (f?.geometry?.coordinates) shift(f.geometry.coordinates);
-  });
+  const shiftGeom = (geom) => {
+    if (!geom) return;
+    if (geom.type === "GeometryCollection") {
+      (geom.geometries || []).forEach(shiftGeom);
+    } else if (geom.coordinates) {
+      shift(geom.coordinates);
+    }
+  };
+  (geojson.features || []).forEach((f) => shiftGeom(f.geometry));
   return geojson;
 };
 

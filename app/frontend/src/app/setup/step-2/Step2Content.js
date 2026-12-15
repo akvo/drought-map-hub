@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -14,7 +14,11 @@ import {
 import { Button, Form, Space, InputNumber, Divider, Flex } from "antd";
 import { useAppContext, useAppDispatch } from "@/context/AppContextProvider";
 import { indexedDBStorage, setupApiFormData } from "@/lib";
-import { calculateBoundingBox, toLeafletBounds } from "@/lib/geo";
+import {
+  calculateBoundingBox,
+  toLeafletBounds,
+  unwrapAntimeridian,
+} from "@/lib/geo";
 import DynamicMap from "@/components/Map/DynamicMap";
 
 const { useForm } = Form;
@@ -240,6 +244,17 @@ const Step2Page = () => {
   const [showBoundingBox, setShowBoundingBox] = useState(true); // Show bounding box by default
   const [isEditingBounds, setIsEditingBounds] = useState(false); // Edit mode for bounding box
   const { setupGeoData: geoData } = useAppContext();
+  // Display-only copy: unwrap antimeridian-crossing geometry (e.g. Fiji's
+  // -179° islands -> 181°) so the polygons sit inside the unwrapped viewport.
+  // Deep-clone first — unwrapAntimeridian mutates in place, and the form bounds
+  // are computed from the original (wrapped) coordinates.
+  const displayGeoData = useMemo(
+    () =>
+      geoData
+        ? unwrapAntimeridian(JSON.parse(JSON.stringify(geoData)))
+        : geoData,
+    [geoData],
+  );
   const appDispatch = useAppDispatch();
 
   const [form] = useForm();
@@ -431,7 +446,7 @@ const Step2Page = () => {
                 />
                 <GeoJSON
                   key="geodata"
-                  data={geoData}
+                  data={displayGeoData}
                   style={{
                     weight: 2,
                     color: "#3388ff",
