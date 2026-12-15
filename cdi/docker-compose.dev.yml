@@ -17,13 +17,12 @@ services:
       # rewrite /app/config/cdi_project_settings.json, and job.sh syncs it to the
       # scripts' .conf at run start. A single-file bind mount breaks both.
       - ./config:/app/config
-      - ./.env:/app/.env
-    # Map each var explicitly (mirrors docker-compose.yml) so scripts run
-    # directly (e.g. `python fetch_raw.py`) see the source endpoints and
-    # Earthdata/ECMWF/GeoNode/hub creds. The dev stack is what `run.sh mode=dev`
-    # uses, so it needs the same env as prod. Compose interpolates each $VAR
-    # from ./.env; the .env bind mount above stays for the job_*.sh wrappers.
-    # When you add a var to .env, add it here and in docker-compose.yml too.
+    # Map each var explicitly (mirrors docker-compose.yml). The dev stack is
+    # what `run.sh mode=dev` uses, so it needs the same env as prod. Compose
+    # interpolates each $VAR from ./.env; both the Python scripts (os.environ)
+    # and the job_*.sh wrappers (which `docker exec` inherits) read these from
+    # the container environment, so no .env file is mounted. When you add a var
+    # to .env, add it here and in docker-compose.yml too.
     environment:
       # Source endpoints / products
       - CHIRPS_URL_TEMPLATE=$CHIRPS_URL_TEMPLATE
