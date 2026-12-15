@@ -53,7 +53,7 @@ Goal:
 
 ### Technical Acceptance Criteria
 - [ ] CHIRPS, FLDAS and ERA5-Land are fetched as **bbox subsets at the source**, with no global files.
-- [ ] VIIRS is fetched by tile. Only the EVI2 and QC layers are kept, and the raw tile is deleted after extraction.
+- [ ] VIIRS is fetched by tile: **every** sinusoidal tile covering the bbox is pulled, only the EVI2 and QC layers are kept, and the tiles are georeferenced from their `hHHvVV` id and mosaicked onto one ~1 km lat/lon grid (a single tile rarely covers a whole country). Raw tiles are deleted after extraction. **— implemented + validated ahead during CDP-2 (`fetch_viirs`/`_mosaic_sinusoidal_tiles`; CDP-2 OQ-3).**
 - [ ] The bbox is padded by 0.5° on each side so that CDP-2's regridding has neighbours at the edges.
 - [ ] Writes are atomic: download to `*.tmp`, validate it opens, then rename.
 - [ ] Failed requests retry 3 times with exponential backoff. A month that still fails for a real reason (network/auth/corrupt) is listed in the run summary and the run exits non-zero. A month the provider has not published yet (a trailing-edge 404 / empty search) is reported as a skip, not a failure (D-9).
@@ -120,8 +120,8 @@ python cdi/src/cdi-scripts/fetch_raw.py --param {spi|sm|esi|evi2|all} \
 # Per-month providers — signature (year, month, bounds, out, sensor=None) -> Path.
 PROVIDERS = {
     "chirps":  fetch_chirps,   # SPI  — rasterio /vsicurl/ windowed read
-    "opendap": fetch_fldas,    # SM   — DAP4 index-range constraint
-    "lpdaac":  fetch_viirs,    # EVI2 — CMR granule search (bbox+temporal) → tile
+    "opendap": fetch_fldas,    # SM   — DAP4 index-range constraint (incl. /X,/Y coord arrays)
+    "lpdaac":  fetch_viirs,    # EVI2 — CMR granule search (bbox+temporal) → all tiles → mosaic
 }
 PARAM_PROVIDER = {"spi": "chirps", "sm": "opendap", "evi2": "lpdaac"}
 
@@ -140,7 +140,7 @@ def fetch_era5land_year(year: int, months: list[int], bounds: Bounds,
 1. Download global files and clip locally, as generation 1 did.
 2. Subset at the source with COG windows, OPeNDAP or the CDS `area` parameter.
 
-**Decision**: 2. VIIRS is the exception: it is fetched as one tile and pruned to the EVI2 and QC layers.
+**Decision**: 2. VIIRS is the exception: every tile covering the bbox is fetched, pruned to the EVI2 and QC layers, and mosaicked (CDP-2 OQ-3).
 
 **Rationale**:
 - Measured: 45 KB per month (FLDAS) vs ~121 MB per global file.
