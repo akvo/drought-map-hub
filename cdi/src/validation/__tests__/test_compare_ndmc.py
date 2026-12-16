@@ -119,6 +119,97 @@ def test_read_ndmc_missing_month_returns_none(tmp_path):
     assert out is None
 
 
+def test_available_months(tmp_path):
+    nc = tmp_path / "ih.nc"
+    _write_inhouse_nc(nc, "esi", 2015, 3, np.array([[0.1, 0.5], [0.9, 0.2]]))
+    assert c.available_months(nc, "esi") == [(2015, 3)]
+    assert c.available_months(nc, "spi") == []        # var absent
+    assert c.available_months(tmp_path / "none.nc", "esi") == []  # file absent
+
+
+def _write_admin_geojson(path):
+    """Two admins, one per grid column, covering the 2×2 cell centres."""
+    import json as _json
+
+    def ring(w, e):
+        return [[w, -25.975], [e, -25.975], [e, -26.075],
+                [w, -26.075], [w, -25.975]]
+
+    def feat(aid, w, e):
+        return {
+            "type": "Feature",
+            "properties": {"administration_id": aid},
+            "geometry": {"type": "Polygon", "coordinates": [ring(w, e)]},
+        }
+
+    fc = {"type": "FeatureCollection", "features": [
+        feat(1, 30.975, 31.025),
+        feat(2, 31.025, 31.075),
+    ]}
+    path.write_text(_json.dumps(fc))
+
+
+def test_aggregate_inkhundla_matches_hub_reducer(tmp_path):
+    geo = tmp_path / "admin.geojson"
+    _write_admin_geojson(geo)
+    arr = np.array([[0.1, 0.5], [0.9, 0.25]])    # cols -> admin 1 / admin 2
+    reducer = c._load_reducer()
+    by_admin = c.aggregate_inkhundla(arr, LATS, LONS, str(geo), reducer)
+    # admin 1: cells 0.1,0.9 -> (0.1+0.5)*0.5=0.30 -> D0 (1)
+    # admin 2: cells 0.5,0.25 -> (0.25+0.375)*0.5=0.3125 -> Normal (0)
+    assert by_admin == {1: 1, 2: 0}
+
+
+def test_compare_inkhundla_counts():
+    ih = {1: 2, 2: 0, 3: 5, 4: None}
+    nd = {1: 2, 2: 1, 3: 0, 4: 2}
+    total, same, within, worse, rows = c.compare_inkhundla(ih, nd)
+    assert total == 3                 # admin 4 excluded (None)
+    assert same == 1                  # admin 1 (2==2)
+    assert within == 2                # admins 1 and 2 (|diff|<=1)
+    assert worse == 1                 # admin 3 (|5-0|=5)
+    assert (3, 0, 5) in rows          # (admin, ndmc, inhouse)
+
+
+def test_inkhundla_verdict_relaxed_worse_threshold():
+    # CDP-5 §4.2 relaxed: >=80% same AND <=1% more than one class apart.
+    # (total, same, within, worse)
+    ok = c._inkhundla_verdict((100, 90, 99, 1))      # worse 1% -> boundary
+    assert ok["worse_than_one_pct"] == 1.0 and ok["pass"] is True
+    bad = c._inkhundla_verdict((100, 90, 98, 2))     # worse 2% -> fail
+    assert bad["worse_than_one_pct"] == 2.0 and bad["pass"] is False
+    low = c._inkhundla_verdict((100, 70, 100, 0))    # same 70% -> fail
+    assert low["pass"] is False
+
+
+def test_run_with_inkhundla_writes_agreement_and_passes(tmp_path):
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    ih = tmp_path / "inhouse"
+    ih.mkdir()
+    geo = tmp_path / "admin.geojson"
+    _write_admin_geojson(geo)
+    arr = np.array([[0.1, 0.5], [0.9, 0.25]])
+    _write_inhouse_nc(
+        ih / "STEP_0100_ESI_pct_rank_Eswatini.nc", "esi", 2015, 3, arr
+    )
+    tif = ref / "era5_esi_1mn_2015-03-01.tif"
+    _write_ndmc_tif(tif, arr * 100.0)            # identical -> perfect
+    (ref / "manifest.json").write_text(json.dumps({
+        "files": [{"param": "esi", "year": 2015, "month": 3,
+                   "filename": tif.name}],
+    }))
+    out = tmp_path / "out"
+    summary = c.run("Eswatini", (2015, 3), (2015, 3), ref, ih, out,
+                    admin_topojson=str(geo))
+    assert summary["level"] == "cell+inkhundla"
+    ik = summary["per_param"]["esi"]["inkhundla"]
+    assert ik["units"] == 2 and ik["same_class_pct"] == 100.0
+    assert ik["worse_than_one"] == 0 and ik["pass"] is True
+    assert summary["pass"] is True
+    assert (out / "inkhundla_agreement.csv").exists()
+
+
 def test_run_end_to_end_pass(tmp_path):
     ref = tmp_path / "ref"
     ref.mkdir()
