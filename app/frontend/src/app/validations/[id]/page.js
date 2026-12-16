@@ -184,12 +184,13 @@ const ValidationQueuePage = () => {
   const searchParams = useSearchParams();
   const adminLabel = useAdminLabel();
 
-  // Confidence is a weather-module surface. There is no `confidence_enabled`
-  // flag on the validation meta, so the single source of truth is the module
-  // gate; rows are also defensively null when weather is off. When absent the
-  // queue is progress-only: the CONFIDENCE column is not rendered. Consensus
+  // Confidence is a weather-module surface, shown only when there is usable
+  // confidence to show: the module is on AND the backend reports
+  // `meta.confidence_enabled` (false when its score backend cannot run, e.g.
+  // no component rasters yet). Otherwise the queue is progress-only and the
+  // CONFIDENCE column is hidden rather than rendered full of dashes. Consensus
   // and agreement are NOT confidence-derived and are always shown.
-  const showConfidence = useModule("weather");
+  const weatherOn = useModule("weather");
 
   /**
    * Filters live in the URL, not local state: the decision page has to send the
@@ -212,6 +213,7 @@ const ValidationQueuePage = () => {
 
   const meta = summary?.meta;
   const cards = summary?.data || [];
+  const showConfidence = weatherOn && Boolean(meta?.confidence_enabled);
 
   const setQuery = useCallback(
     (patch) => {
@@ -485,48 +487,50 @@ const ValidationQueuePage = () => {
           aria-hidden
           className="absolute inset-0 bg-dhi-pattern bg-cover bg-center bg-no-repeat opacity-30 pointer-events-none"
         />
-        <div className="relative mx-auto w-full max-w-[1280px] flex flex-col gap-6 px-4 sm:px-8 md:px-12 xl:px-20">
-          {publishedDate && (
-            <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1.5 text-sm leading-[21px] text-[#606060]">
-                <CalendarOutlined />
-                Published:
-              </span>
-              <span className="rounded border border-cardBorder px-2 py-0.5 text-sm leading-[21px] text-[#333333]">
-                {publishedDate}
-              </span>
-            </div>
-          )}
-          <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex flex-col gap-3">
-              <h1 className="text-[34px] font-bold leading-10 text-[#333333]">
-                {meta?.year_month
-                  ? `${dayjs(meta.year_month, "YYYY-MM").format("MMMM YYYY")} drought validation`
-                  : "Drought validation"}
-              </h1>
-              <p className="text-base leading-6 text-[#606060]">
-                Sign off the final drought class for every {adminLabel.one},
-                then publish the validated map.
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-3">
-              <Tooltip
-                title={
-                  meta && !meta.can_publish
-                    ? `${meta.pending_validation} ${adminLabel.many} still need validation`
-                    : ""
-                }
-              >
-                <Button
-                  type="primary"
-                  disabled={!meta?.can_publish}
-                  onClick={() => setPublishOpen(true)}
+        <div className="relative px-4 sm:px-8 md:px-12 xl:px-20">
+          <div className="mx-auto w-full max-w-[1280px] flex flex-col gap-6">
+            {publishedDate && (
+              <div className="flex items-center gap-2">
+                <span className="flex items-center gap-1.5 text-sm leading-[21px] text-[#606060]">
+                  <CalendarOutlined />
+                  Published:
+                </span>
+                <span className="rounded border border-cardBorder px-2 py-0.5 text-sm leading-[21px] text-[#333333]">
+                  {publishedDate}
+                </span>
+              </div>
+            )}
+            <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col gap-3">
+                <h1 className="text-[34px] font-bold leading-10 text-[#333333]">
+                  {meta?.year_month
+                    ? `${dayjs(meta.year_month, "YYYY-MM").format("MMMM YYYY")} drought validation`
+                    : "Drought validation"}
+                </h1>
+                <p className="text-base leading-6 text-[#606060]">
+                  Sign off the final drought class for every {adminLabel.one},
+                  then publish the validated map.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <Tooltip
+                  title={
+                    meta && !meta.can_publish
+                      ? `${meta.pending_validation} ${adminLabel.many} still need validation`
+                      : ""
+                  }
                 >
-                  {publishedDate
-                    ? "Update published map"
-                    : "Publish validated map"}
-                </Button>
-              </Tooltip>
+                  <Button
+                    type="primary"
+                    disabled={!meta?.can_publish}
+                    onClick={() => setPublishOpen(true)}
+                  >
+                    {publishedDate
+                      ? "Update published map"
+                      : "Publish validated map"}
+                  </Button>
+                </Tooltip>
+              </div>
             </div>
           </div>
         </div>

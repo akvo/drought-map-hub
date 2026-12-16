@@ -31,7 +31,7 @@ from api.v1.v1_publication.serializers import (
     ReviewListSerializer,
     ReviewSerializer,
     PublicationSerializer,
-    PublicationInfoSerializer,
+    PublicationListSerializer,
     CreatePublicationSerializer,
     PublicationReviewsSerializer,
     ReviewInfoSerializer,
@@ -181,7 +181,7 @@ class PublicationViewSet(viewsets.ModelViewSet):
 
     def get_serializer_class(self):
         if self.action == "list":
-            return PublicationInfoSerializer
+            return PublicationListSerializer
         if self.action == 'create':
             return CreatePublicationSerializer
         return PublicationSerializer
@@ -788,7 +788,10 @@ class RasterListAPI(APIView):
             "embed_url": gnr.embed_url if gnr else None,
             "thumbnail_url": gnr.thumbnail_url if gnr else None,
             "download_url": gnr.download_url if gnr else None,
-            "created": raster.resource_created,
+            # When the asset entered the hub. resource_created (the upstream
+            # source time) is only set on some GeoNode pushes, so it is not
+            # reliable for this column.
+            "created": raster.created_at,
             "year_month": pub.year_month if pub else raster.year_month,
             "publication_id": pub.pk if pub else None,
             "status": pub.status if pub else None,

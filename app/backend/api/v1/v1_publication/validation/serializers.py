@@ -7,6 +7,7 @@ from api.v1.v1_publication.constants import (
 )
 from api.v1.v1_publication.validation.decision import majority_of
 from api.v1.v1_publication.validation.utils import reviewers_required
+from api.v1.v1_publication.review.utils import confidence_available
 
 
 class ValidationMetaSerializer(serializers.Serializer):
@@ -36,9 +37,16 @@ class ValidationMetaSerializer(serializers.Serializer):
     reviewers_required = serializers.SerializerMethodField()
     can_publish = serializers.SerializerMethodField()
     pending_validation = serializers.SerializerMethodField()
+    # Same confidence-availability switch (D-5) the review queue uses: false
+    # when there is no usable confidence, so the queue/decision pages hide the
+    # Confidence column rather than showing one full of dashes.
+    confidence_enabled = serializers.SerializerMethodField()
 
     def get_sector_context(self, obj):
         return getattr(obj, "sector_context", None)
+
+    def get_confidence_enabled(self, obj):
+        return confidence_available(obj)
 
     def get_total(self, obj):
         return len(obj.initial_values or [])

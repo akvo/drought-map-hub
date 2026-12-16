@@ -727,6 +727,49 @@ export const ACTIVITY_INDICATORS = [
 // Every D-class a human may assign (the ramp without `none` / -9999). Carries
 // `code` + `color` so the trigger picker can render chips; mirrors the backend
 // validatable categories.
+// Individual-review CDI sub-indicator labels (Satellite · CDI column). Keyed
+// by the backend sub-indicator key.
+export const CDI_SUBINDICATOR_LABELS = {
+  spi: "Precipitation (CHIRPS — SPI)",
+  sm: "Soil moisture",
+  evi2: "NDVI",
+  esi: "Evaporative Stress Index",
+};
+
+// Indigenous-knowledge indicators surfaced in the individual-review IKS column
+// (iks module). Each maps a display label to the report slug(s) that satisfy
+// it. Client-specific data, not brand copy.
+export const IKS_REVIEW_INDICATORS = [
+  {
+    key: "crescent_moon",
+    label: "Crescent moon tilt",
+    slugs: ["17__m_c___moon__crescent__appears_tilted"],
+  },
+  {
+    key: "butterfly",
+    label: "Mass butterfly emergence",
+    slugs: ["4__b___too_many_butterfly__bunch___emavi"],
+  },
+  {
+    key: "siganganyane",
+    label: "Siganganyane fruiting",
+    slugs: [
+      "16__ll___live_long_lannea_discolor_high_",
+      "6__ll___live_long_high_fruitage__kutsela",
+    ],
+  },
+  {
+    key: "frog",
+    label: "Frog croaking",
+    slugs: ["9__f___frogs_calling_singing__emacoco_ak"],
+  },
+  {
+    key: "umfuku",
+    label: "Umfuku calling",
+    slugs: ["4__bc___burchell_s_couca_calling_singing"],
+  },
+];
+
 export const DROUGHT_CATEGORY_ASSIGNABLE = DROUGHT_CATEGORY.map((c) => ({
   ...c,
   code: DROUGHT_CATEGORY_CODE[c.value],

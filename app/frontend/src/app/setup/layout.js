@@ -1,10 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { Steps, Typography } from "antd";
+import { Steps } from "antd";
 import { usePathname } from "next/navigation";
-
-const { Title } = Typography;
 
 const steps = [
   { id: 1, label: "Step 1: Application Setup", href: "/setup/step-1" },
@@ -15,26 +13,37 @@ const steps = [
 const InstallLayout = ({ children }) => {
   const pathName = usePathname();
 
-  // Determine the active step based on the current path
-  // get the current path from next router
   const activeIndex = useMemo(() => {
     const step = steps.find((s) => s.href === pathName);
     return step ? steps.indexOf(step) : null;
   }, [pathName]);
 
   return (
-    <div className="container w-full min-h-[calc(100vh-73px)] py-4 flex flex-col gap-3">
-      <Title level={2} className="text-center">
-        Drought-Map Hub Installation Wizard
-      </Title>
-      <div className="w-full flex justify-center align-center">
-        <Steps current={activeIndex} className="w-full max-w-3xl px-2">
-          {steps.map((step) => (
-            <Steps.Step key={step.id} title={step.label} />
-          ))}
-        </Steps>
+    <div className="w-full min-h-[calc(100vh-73px)] bg-brandTint">
+      <div className="mx-auto w-full max-w-5xl px-4 py-10 flex flex-col gap-6">
+        <div className="flex flex-col gap-2 text-center">
+          <h1 className="text-[28px] leading-[42px] font-bold text-[#333333]">
+            Drought-Map Hub installation wizard
+          </h1>
+          <p className="text-sm text-[#606060]">
+            Configure your instance step by step to get the hub running.
+          </p>
+        </div>
+
+        {activeIndex !== null && (
+          <div className="w-full flex justify-center">
+            <Steps current={activeIndex} className="w-full max-w-3xl px-2">
+              {steps.map((step) => (
+                <Steps.Step key={step.id} title={step.label} />
+              ))}
+            </Steps>
+          </div>
+        )}
+
+        <main className="w-full border border-cardBorder bg-white p-5 sm:p-8">
+          {children}
+        </main>
       </div>
-      <main className="container flex-1 p-5">{children}</main>
     </div>
   );
 };

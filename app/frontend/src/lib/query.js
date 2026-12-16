@@ -7,6 +7,8 @@
  *
  * No "use client" — the server page and the client container both import this.
  */
+import { PAGE_SIZE } from "@/static/config";
+
 export const QUEUE_FILTERS = [
   { label: "All", value: "all" },
   { label: "Low confidence", value: "low" },
@@ -77,6 +79,21 @@ export const mergeAcceptedRows = (base = [], rows = []) => {
     });
   });
   return merged;
+};
+
+/**
+ * Link back into the review queue, optionally landing on the page that holds
+ * `index` so the individual page's Back / Prev / Next return to the same page
+ * the reviewer was on (not page 1). Shared by the queue table and the
+ * individual review page.
+ */
+export const queueHref = (reviewId, queueQuery = "", index = -1) => {
+  const params = new URLSearchParams(queueQuery);
+  if (index >= 0) {
+    params.set("page", String(Math.floor(index / PAGE_SIZE) + 1));
+  }
+  const query = params.toString();
+  return `/reviews/${reviewId}${query ? `?${query}` : ""}`;
 };
 
 /** URL searchParams -> queue state (server and client read the same way). */

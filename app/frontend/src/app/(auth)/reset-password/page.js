@@ -1,13 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Form, message, Modal, Typography } from "antd";
+import { Button, Form, message, Modal, Skeleton } from "antd";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PasswordInput, SubmitButton } from "@/components";
 import { api } from "@/lib";
 
-const { Title, Text } = Typography;
 const { useForm } = Form;
+
+const AuthCard = ({ title, subtitle, children }) => (
+  <div className="w-full flex-1 flex flex-row items-center justify-center py-16">
+    <div className="w-[360px] max-w-full mx-auto flex flex-col gap-8">
+      <div className="flex flex-col gap-3 text-center">
+        <h1 className="text-[28px] leading-[42px] font-bold text-[#333333]">
+          {title}
+        </h1>
+        {subtitle && <p className="text-sm text-[#606060]">{subtitle}</p>}
+      </div>
+      {children}
+    </div>
+  </div>
+);
 
 const ResetPasswordPage = ({ searchParams }) => {
   const [loading, setLoading] = useState(true);
@@ -67,40 +81,37 @@ const ResetPasswordPage = ({ searchParams }) => {
     }
   };
 
-  if (!loading && (!code || !isVerified)) {
+  if (loading) {
     return (
-      <Card
-        style={{ width: 400 }}
-        classNames={{
-          header: "text-center",
-        }}
-        title={<Title level={3}>Reset Password</Title>}
+      <AuthCard title="Reset password">
+        <Skeleton active paragraph={{ rows: 3 }} />
+      </AuthCard>
+    );
+  }
+
+  if (!code || !isVerified) {
+    return (
+      <AuthCard
+        title="Reset password"
+        subtitle="The link you used is invalid or has expired."
       >
-        <p className="text-gray-600 text-center">
-          The link you used is invalid or has expired.
-        </p>
         <Button
           type="primary"
           htmlType="button"
           onClick={() => router.push("/forgot-password")}
           block
         >
-          Request New Link
+          Request new link
         </Button>
-      </Card>
+      </AuthCard>
     );
   }
 
   return (
-    <Card
-      style={{ width: 400 }}
-      classNames={{
-        header: "text-center",
-      }}
-      title={<Title level={3}>Reset Password</Title>}
-      loading={loading}
+    <AuthCard
+      title="Reset password"
+      subtitle="Enter your new password below to reset it."
     >
-      <Text>Enter your new password below to reset it.</Text>
       <Form
         layout="vertical"
         name="reset-password"
@@ -127,10 +138,15 @@ const ResetPasswordPage = ({ searchParams }) => {
             <SubmitButton form={form} loading={submitting} block>
               Reset Password
             </SubmitButton>
+            <div className="mt-4 text-center">
+              <Link href="/login" className="text-sm text-primary">
+                Back to login
+              </Link>
+            </div>
           </>
         )}
       </Form>
-    </Card>
+    </AuthCard>
   );
 };
 
