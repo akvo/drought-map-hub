@@ -5,12 +5,14 @@ and map endpoints all slice it. Every field is real aggregation: over
 Publication + Review for the review progress, and over the satellite x station
 comparison in ``v1_weather.confidence`` for the confidence score.
 
-Weather-off contract (DIH-10 D-5): when the ``weather`` module is disabled the
-confidence framework does not run — every row carries ``confidence: null`` and
+Confidence-availability contract (DIH-10 D-5): confidence is shown only when
+the ``weather`` module is on AND its backend can actually produce scores. When
+either is false every row carries ``confidence: null`` and
 ``meta.confidence_enabled`` is false, so the frontend renders progress-only
-with no Confidence column, toggle or bulk-accept banner. When it is enabled a
-score of 0 means an input was missing for that administration, with the reason
-in ``meta`` — never a placeholder standing in for one.
+with no Confidence column, toggle or bulk-accept banner — rather than a column
+full of dashes. When confidence IS available a score of 0 means an input was
+missing for that administration, with the reason in ``meta`` — never a
+placeholder standing in for one.
 
 Ported from the Eswatini hub; adapted to the generic hub schema: the hub stores
 one composite ``Raster`` per publication (no per-indicator component rasters —
@@ -30,6 +32,21 @@ from utils.modules import module_enabled
 def confidence_enabled() -> bool:
     """The confidence framework runs only with the weather module on."""
     return module_enabled("weather")
+
+
+def confidence_available(publication) -> bool:
+    """True only when the weather module is on AND this publication has
+    computable confidence scores, so the frontend shows the Confidence column
+    only when it has something real to put in it (not a column of dashes).
+
+    The generic hub lacks the per-indicator component rasters the score needs
+    (Phase D), so a weather-on deployment still degrades to progress-only.
+
+    ponytail: recomputes _publication_scores (cheap here — the generic hub's
+    confidence backend raises at once). Thread it out of build_rows if a
+    weather-on deployment ever makes the stats endpoint hot.
+    """
+    return _publication_scores(publication) is not None
 
 
 def _publication_scores(publication):

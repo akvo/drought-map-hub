@@ -1,16 +1,17 @@
 from rest_framework import serializers
 
 from api.v1.v1_publication.constants import BANDS
-from api.v1.v1_publication.review.utils import confidence_enabled
+from api.v1.v1_publication.review.utils import confidence_available
 
 
 class ReviewMetaSerializer(serializers.Serializer):
     """``meta`` block for the review-queue responses (from a Publication).
 
-    ``confidence_enabled`` is the DIH-10 weather-off switch (D-5): false tells
-    the frontend to render progress-only — no Confidence column, toggle or
-    bulk-accept banner — so a deployment without the weather module never shows
-    an empty confidence state.
+    ``confidence_enabled`` is the DIH-10 confidence-availability switch (D-5):
+    false tells the frontend to render progress-only — no Confidence column,
+    toggle or bulk-accept banner — so a deployment with no usable confidence
+    (weather module off, OR on but its backend cannot produce scores) never
+    shows an empty confidence state.
     """
     publication_id = serializers.IntegerField(source="id")
     year_month = serializers.DateField(format="%Y-%m")
@@ -21,7 +22,7 @@ class ReviewMetaSerializer(serializers.Serializer):
         return self.context.get("total", 0)
 
     def get_confidence_enabled(self, obj):
-        return confidence_enabled()
+        return confidence_available(obj)
 
 
 class ReviewQueueFilterSerializer(serializers.Serializer):
