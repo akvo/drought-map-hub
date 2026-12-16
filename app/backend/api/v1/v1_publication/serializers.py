@@ -99,6 +99,9 @@ class PublicationSerializer(serializers.ModelSerializer):
 
 class PublicationInfoSerializer(serializers.ModelSerializer):
     year_month = serializers.DateField(format="%Y-%m")
+    # ISO so the frontend can parse it: the global DRF DATE_FORMAT is
+    # "%d-%m-%Y", which dayjs reads as Invalid Date. Like ReviewListSerializer.
+    due_date = serializers.DateField(format="%Y-%m-%d")
 
     class Meta:
         model = Publication
@@ -109,6 +112,30 @@ class PublicationInfoSerializer(serializers.ModelSerializer):
             "initial_values",
             "status",
         ]
+
+
+class PublicationListSerializer(PublicationInfoSerializer):
+    """Publication list rows for the validations queue: the info shape plus
+    review progress and last-updated, which the queue's REVIEWS column and
+    header date need. Kept off PublicationInfoSerializer so the nested
+    publication in review payloads stays minimal (and query-light)."""
+
+    progress_reviews = serializers.SerializerMethodField()
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_progress_reviews(self, obj):
+        total_reviews = obj.reviews.count()
+        total_completed = obj.reviews.filter(is_completed=True).count()
+        return f"{total_completed}/{total_reviews}"
+
+    class Meta(PublicationInfoSerializer.Meta):
+        # Drop initial_values: the validations queue never reads it and it is a
+        # large per-administration array on every row.
+        fields = [
+            f
+            for f in PublicationInfoSerializer.Meta.fields
+            if f != "initial_values"
+        ] + ["progress_reviews", "updated_at"]
 
 
 class ReviewSerializer(serializers.ModelSerializer):
