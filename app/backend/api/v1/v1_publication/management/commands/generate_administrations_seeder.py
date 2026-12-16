@@ -10,11 +10,14 @@ class Command(BaseCommand):
         parser.add_argument(
             "-t", "--test", nargs="?", const=False, default=False, type=bool,
         )
+        parser.add_argument(
+            "-f", "--file", default="./source/country.topojson", type=str,
+        )
 
     def handle(self, *args, **options):
         test = options.get("test")
 
-        topojson_file_path = "./source/country.topojson"
+        topojson_file_path = options.get("file")
 
         with open(topojson_file_path, "r") as f:
             topo_data = json.load(f)
@@ -32,17 +35,15 @@ class Command(BaseCommand):
                     name=adm_name,
                 )
             else:
-                adm_id = int(adm_id)
-                adm_exists = Administration.objects.filter(
-                    pk=adm_id
-                ).first()
-                if (
-                    not adm_exists or
-                    (adm_exists and adm_exists.name != adm_name)
-                ):
-                    Administration.objects.create(
-                        name=adm_name,
-                    )
+                # The topojson administration_id is THE identifier every other
+                # layer keys off (pipeline raster.values, the map, a
+                # publication's initial/validated/suggestion values). Pin the
+                # PK to it so build_rows' Administration join matches, instead
+                # of letting the DB auto-assign (which only lines up by luck on
+                # a fresh single-country DB).
+                Administration.objects.update_or_create(
+                    pk=int(adm_id), defaults={"name": adm_name},
+                )
         if not test:
             self.stdout.write(self.style.SUCCESS(
                 f"Created {len(administrations)} Administrations successfully."

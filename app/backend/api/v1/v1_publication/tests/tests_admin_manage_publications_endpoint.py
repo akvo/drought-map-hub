@@ -165,8 +165,9 @@ class PublicationViewSetTestCase(APITestCase):
                 "id",
                 "year_month",
                 "due_date",
-                "initial_values",
                 "status",
+                "progress_reviews",
+                "updated_at",
             ])
         )
 

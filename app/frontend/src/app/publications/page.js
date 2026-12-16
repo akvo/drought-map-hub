@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Flex, Select, Space, Table, Tag, Typography } from "antd";
-import { Can } from "@/components";
+import { Button, Dropdown, Select, Space, Table, Tag } from "antd";
+import { FileOutlined, MoreOutlined } from "@ant-design/icons";
+import { Can, FeedbackSection, PageHeader } from "@/components";
 import {
   MAP_CATEGORY_OPTIONS,
   PAGE_SIZE,
@@ -17,8 +18,6 @@ import advancedFormat from "dayjs/plugin/advancedFormat";
 
 dayjs.extend(advancedFormat);
 
-const { Title } = Typography;
-
 const PublicationsPage = () => {
   const [rasters, setRasters] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -28,8 +27,6 @@ const PublicationsPage = () => {
   const [category, setCategory] = useState(MAP_CATEGORY_OPTIONS[0].value);
   const [status, setStatus] = useState(null);
   const router = useRouter();
-  // The list is core (platform Raster assets, served from the DB and never
-  // dependent on GeoNode). Only the GeoNode deep link is gated by the module.
   const geonodeOn = useModule("geonode");
 
   const columns = [
@@ -37,16 +34,23 @@ const PublicationsPage = () => {
       title: "CREATED AT",
       dataIndex: "created",
       key: "created",
+      width: "16%",
       render: (_, { created }) =>
-        created ? dayjs(created).format("MMMM Do, YYYY - h:mm A") : "-",
+        created ? dayjs(created).format("DD/MM/YY") : "-",
     },
     {
       title: "RASTER",
       dataIndex: "title",
       key: "title",
+      width: "38%",
       render: (_, { title }) => (
         <div className="flex gap-3 items-center">
-          <div className="bg-[#eceff8] rounded-full w-9 h-9 shrink-0" />
+          <div
+            className="bg-[#eceff8] rounded-full w-10 h-10 flex items-center justify-center shrink-0"
+            style={{ color: "var(--primary-color)" }}
+          >
+            <FileOutlined style={{ fontSize: 18 }} />
+          </div>
           <span className="text-sm font-medium text-[#333] break-all">
             {title || "-"}
           </span>
@@ -57,6 +61,7 @@ const PublicationsPage = () => {
       title: "PUBLICATION DATE",
       dataIndex: "year_month",
       key: "year_month",
+      width: "18%",
       defaultSortOrder: "descend",
       sorter: (a, b) => new Date(a.year_month) - new Date(b.year_month),
       render: (_, { year_month }) =>
@@ -66,18 +71,22 @@ const PublicationsPage = () => {
       title: "STATUS",
       dataIndex: "status",
       key: "status",
+      width: "12%",
       render: (_, { status }) => {
         const found = PUBLICATION_STATUS_OPTIONS.find(
           (s) => s?.value === status,
         );
         return (
-          <Tag color={found?.color}>{found?.label || "Not yet started"}</Tag>
+          <Tag className="edm-reviews-status-tag" color={found?.color}>
+            {found?.label || "Not yet started"}
+          </Tag>
         );
       },
     },
     {
-      title: "ACTION",
-      key: "action",
+      title: "ACTIONS",
+      key: "actions",
+      width: "12%",
       align: "right",
       render: (_, { pk, publication_id, detail_url, status }) => {
         const routeURL = publication_id
@@ -85,17 +94,36 @@ const PublicationsPage = () => {
             ? `/publications/${publication_id}/validation`
             : `/publications/${publication_id}`
           : `/publications/create?raster_id=${pk}`;
+        const items = [
+          {
+            key: "primary",
+            label: publication_id ? "View" : "Start new Publication",
+            onClick: () => router.push(routeURL),
+          },
+          ...(geonodeOn && detail_url
+            ? [
+                {
+                  key: "geonode",
+                  label: "Open in Geonode",
+                  onClick: () => window.open(detail_url, "_blank"),
+                },
+              ]
+            : []),
+        ];
         return (
-          <Space>
-            {geonodeOn && detail_url && (
-              <Button type="link" href={detail_url} target="_blank">
-                Open in Geonode
-              </Button>
-            )}
-            <Button type="primary" onClick={() => router.push(routeURL)}>
-              {publication_id ? "View" : "Start new Publication"}
-            </Button>
-          </Space>
+          <Dropdown
+            menu={{ items }}
+            trigger={["click"]}
+            placement="bottomRight"
+          >
+            <Button
+              type="text"
+              icon={<MoreOutlined />}
+              className="edm-reviews-action"
+              onClick={(e) => e.stopPropagation()}
+              aria-label="Publication actions"
+            />
+          </Dropdown>
         );
       },
     },
@@ -133,59 +161,84 @@ const PublicationsPage = () => {
     fetchData();
   }, [fetchData]);
 
+  const headerDate = useMemo(() => {
+    const first = rasters?.[0];
+    return first?.created ? dayjs(first.created).format("D MMMM YYYY") : null;
+  }, [rasters]);
+
   return (
-    <div className="w-full h-auto space-y-4 pt-6">
-      <Flex align="center" justify="space-between">
-        <div className="w-2/3">
-          <Title level={2}>CDI Publication</Title>
-        </div>
-        <Space className="w-1/3 flex justify-end">
-          <Select
-            options={MAP_CATEGORY_OPTIONS}
-            className="w-48"
-            placeholder="Filter by Category"
-            onChange={(value) => {
-              setPage(1);
-              setCategory(value || MAP_CATEGORY_OPTIONS[0].value);
-              setPreload(true);
-            }}
-            value={category}
-            allowClear
-          />
-          <Select
-            onChange={onChangeStatus}
-            options={PUBLICATION_STATUS_OPTIONS}
-            className="w-48"
-            placeholder="Filter by Status"
-            allowClear
-          />
-        </Space>
-      </Flex>
-      <Can I="read" a="Publication">
-        <Table
-          columns={columns}
-          dataSource={rasters}
-          loading={loading}
-          rowClassName="cursor-pointer"
-          pagination={
-            totalData < PAGE_SIZE
-              ? false
-              : {
-                  current: page,
-                  pageSize: PAGE_SIZE,
-                  total: totalData,
-                  responsive: true,
-                  align: "center",
-                  position: ["bottomCenter"],
-                  onChange: (_page) => {
-                    setPage(_page);
-                    setPreload(true);
-                  },
-                }
-          }
-          rowKey="pk"
+    <div className="w-full h-auto">
+      <PageHeader
+        title="CDI publication"
+        description="Manage and track CDI map publications."
+        date={headerDate}
+      />
+
+      <div className="relative left-1/2 w-screen -translate-x-1/2 px-4 pb-8 sm:px-8 md:px-12 xl:px-20">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
         />
-      </Can>
+        <Can I="read" a="Publication">
+          <section className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px] border border-cardBorder bg-white">
+            <div className="flex flex-col gap-4 border-b border-cardBorder p-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+              <h2 className="text-xl font-semibold leading-7 text-[#333333]">
+                Publications
+              </h2>
+              <Space wrap>
+                <Select
+                  options={MAP_CATEGORY_OPTIONS}
+                  className="w-48"
+                  placeholder="Filter by Category"
+                  onChange={(value) => {
+                    setPage(1);
+                    setCategory(value || MAP_CATEGORY_OPTIONS[0].value);
+                    setPreload(true);
+                  }}
+                  value={category}
+                  allowClear
+                />
+                <Select
+                  onChange={onChangeStatus}
+                  options={PUBLICATION_STATUS_OPTIONS}
+                  className="w-48"
+                  placeholder="Filter by Status"
+                  allowClear
+                />
+              </Space>
+            </div>
+            <Table
+              className="edm-reviews-table"
+              columns={columns}
+              dataSource={rasters}
+              loading={loading}
+              tableLayout="fixed"
+              scroll={{ x: 900 }}
+              rowClassName="cursor-pointer"
+              pagination={
+                totalData < PAGE_SIZE
+                  ? false
+                  : {
+                      current: page,
+                      pageSize: PAGE_SIZE,
+                      total: totalData,
+                      responsive: true,
+                      align: "center",
+                      position: ["bottomCenter"],
+                      onChange: (_page) => {
+                        setPage(_page);
+                        setPreload(true);
+                      },
+                    }
+              }
+              rowKey="pk"
+            />
+          </section>
+        </Can>
+        <div className="mx-auto w-full max-w-[1280px] py-6">
+          <FeedbackSection />
+        </div>
+      </div>
     </div>
   );
 };

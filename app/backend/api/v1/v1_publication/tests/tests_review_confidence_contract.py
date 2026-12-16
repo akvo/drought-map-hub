@@ -5,7 +5,8 @@ the ``weather`` module is on AND its confidence backend can run. With weather
 off every row is ``confidence: null`` and ``meta.confidence_enabled`` is false,
 so the frontend renders progress-only. With weather on but the component-raster
 backend absent (the generic hub's state today) the queue must degrade to the
-same nulls rather than erroring.
+same nulls rather than erroring — and ``meta.confidence_enabled`` is false
+there too, so the Confidence column is hidden instead of rendered empty.
 """
 from django.test import TestCase, override_settings
 
@@ -58,7 +59,9 @@ class ReviewConfidenceContractTest(TestCase):
         self.assertEqual(len(rows), 2)
         for row in rows:
             self.assertIsNone(row["confidence"])
+        # And with no usable confidence the flag is false, so the frontend
+        # hides the Confidence column rather than showing one full of dashes.
         meta = ReviewMetaSerializer(
             self.publication, context={"total": 2}
         ).data
-        self.assertTrue(meta["confidence_enabled"])
+        self.assertFalse(meta["confidence_enabled"])

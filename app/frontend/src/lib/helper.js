@@ -226,3 +226,18 @@ export const stationProvenance = (meta) => {
   }
   return `Station: ${meta.station}`;
 };
+
+// Full calendar-month span for a "YYYY-MM" period, e.g. "1 February 2024 - 29
+// February 2024". A validation covers the whole month; the end day is derived
+// so a leap February reads 29.
+export const periodRange = (period) => {
+  const [year, month] = String(period || "")
+    .split("-")
+    .map(Number);
+  if (!year || !month || month < 1 || month > 12) {
+    return null;
+  }
+  const name = MONTH_NAMES[month - 1];
+  const lastDay = new Date(year, month, 0).getDate();
+  return `1 ${name} ${year} - ${lastDay} ${name} ${year}`;
+};
