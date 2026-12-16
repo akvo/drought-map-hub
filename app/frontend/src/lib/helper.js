@@ -226,3 +226,74 @@ export const stationProvenance = (meta) => {
   }
   return `Station: ${meta.station}`;
 };
+
+// Full calendar-month span for a "YYYY-MM" period, e.g. "1 February 2024 - 29
+// February 2024". A validation covers the whole month; the end day is derived
+// so a leap February reads 29.
+/**
+ * Make a country's GeoJSON continuous across the 180° meridian, in place.
+ *
+ * Countries that straddle the antimeridian (Fiji, Kiribati, NZ's Chathams, the
+ * Russian Far East) arrive with longitudes split across ~+177 and ~-178, so a
+ * naive bounding box spans ~355° and the map fits to the whole globe — the
+ * country collapses to a few pixels. Leaflet also draws vector (SVG) layers in
+ * a single world copy, so the two halves never sit side by side.
+ *
+ * If the longitude range exceeds 180° the set has wrapped: shift every
+ * western-hemisphere point east by 360° (e.g. -178 -> 182) to make it one
+ * continuous shape, which Leaflet frames and renders correctly.
+ *
+ * ponytail: span>180 is the wrap signal — no real country exceeds 180° of
+ * longitude without wrapping. Mutates the passed object (always a fresh
+ * topojson-client `feature()` result) and returns it.
+ */
+export const normalizeAntimeridian = (geojson) => {
+  const features = geojson?.features;
+  if (!features?.length) {
+    return geojson;
+  }
+  const eachPos = (coords, fn) => {
+    if (typeof coords[0] === "number") {
+      fn(coords);
+      return;
+    }
+    coords.forEach((c) => eachPos(c, fn));
+  };
+  let min = Infinity;
+  let max = -Infinity;
+  features.forEach((f) => {
+    if (!f?.geometry?.coordinates) {
+      return;
+    }
+    eachPos(f.geometry.coordinates, (pos) => {
+      if (pos[0] < min) min = pos[0];
+      if (pos[0] > max) max = pos[0];
+    });
+  });
+  if (max - min <= 180) {
+    return geojson;
+  }
+  features.forEach((f) => {
+    if (!f?.geometry?.coordinates) {
+      return;
+    }
+    eachPos(f.geometry.coordinates, (pos) => {
+      if (pos[0] < 0) {
+        pos[0] += 360;
+      }
+    });
+  });
+  return geojson;
+};
+
+export const periodRange = (period) => {
+  const [year, month] = String(period || "")
+    .split("-")
+    .map(Number);
+  if (!year || !month || month < 1 || month > 12) {
+    return null;
+  }
+  const name = MONTH_NAMES[month - 1];
+  const lastDay = new Date(year, month, 0).getDate();
+  return `1 ${name} ${year} - ${lastDay} ${name} ${year}`;
+};
