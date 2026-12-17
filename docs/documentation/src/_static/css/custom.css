@@ -1,0 +1,18 @@
+/* Drought Intelligence Hub handbook — light tweaks on sphinx-rtd-theme. */
+
+/* Wider content column: the pipeline tables are wide. */
+.wy-nav-content {
+    max-width: 960px;
+}
+
+/* Make tables wrap instead of forcing a horizontal scrollbar. */
+.wy-table-responsive table td,
+.wy-table-responsive table th {
+    white-space: normal;
+}
+
+/* Mermaid diagrams: centre and give them room. */
+.mermaid {
+    text-align: center;
+    margin: 1.5em 0;
+}

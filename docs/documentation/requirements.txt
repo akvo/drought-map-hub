@@ -1,0 +1,5 @@
+# Pinned to the deployed akvo-sphinx stack (sphinx-rtd-theme 1.0.0 → Sphinx 5.x,
+# docutils 0.17). These are the newest releases that still resolve against it.
+sphinx-rtd-theme==1.0.0
+myst-parser==0.18.1
+sphinxcontrib-mermaid==0.8.1

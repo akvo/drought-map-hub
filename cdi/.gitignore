@@ -192,6 +192,9 @@ geonode_category.json
 # Client boundaries the pipeline reduces rasters against (CDP-7). Per instance,
 # same file as app/backend/source/country.topojson (also gitignored there).
 /config/country.topojson
+# CDP-5 validation boundaries (Eswatini Tinkhundla + administration_id, partner
+# fields stripped). Client geometry — provisioned per run, not committed.
+/config/eswatini.topojson
 
 # Runtime pipeline data: downloaded NDMC inputs, generated GeoTIFFs, URL logs
 /input_data/
