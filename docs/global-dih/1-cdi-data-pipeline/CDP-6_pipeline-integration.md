@@ -60,7 +60,7 @@ Goal:
 - [ ] **Product profile** (EPIC-2 D-7):
   - If the config's weights leave only SPI > 0, the export writes `product: "spi_only"` into the GeoTIFF metadata.
   - The hub (EPIC-1) can then label the map as a rainfall index, not a CDI.
-- [ ] **Antimeridian export**: STEP_0303 writes valid GeoTIFFs for 0–360° grids (CDP-2), in whatever form GeoNode accepts (CDP-2 OQ-1).
+- [ ] **Antimeridian export**: STEP_0303 writes a single GeoTIFF for 0–360° grids with an x-origin above 180° — GeoNode accepts that origin at ingestion, so no split is needed (CDP-2 OQ-1, resolved 2026-12-15). Confirm the layer renders correctly across the dateline in GeoServer/Leaflet here.
 - [ ] `env.example` lists `EARTHDATA_USERNAME`, `EARTHDATA_PASSWORD`, `ECMWF_API_KEY` and `ECMWF_API_URL`.
 - [ ] Dead code deleted: STEP_0104, STEP_0204, `libs/hdf_functions.py`, both `h4toh5convert` binaries, `FinalMapOutput-*.py`, and `rank_parameter` (superseded by CDP-4). `CLAUDE.md` and `docs/` are updated to match.
 - [ ] The NDMC crawl helper (`check_and_create_download_log_ndmc` in `utils.sh`) and the `DOWNLOAD_NDMC_*` env are now pipeline dead code (`job_01` is gone). Lift them into `cdi/src/validation/` for CDP-5, or delete them from the pipeline.
@@ -103,11 +103,11 @@ Goal:
 ./cdi/src/background-jobs/job.sh recent        # in-house chain, last ~1 year
 ./cdi/src/background-jobs/job.sh all            # in-house chain, full history
 ./cdi/src/background-jobs/job.sh rebuild-baseline 2026      # yearly, manual approval
-python cdi/src/cdi-scripts/snap_bounds.py country.geojson   # onboarding (CDP-2)
+# onboarding bounds come from the hub Step 2 wizard (emits the `bounds` block, incl. antimeridian; CDP-2)
 ```
 
 Onboarding runbook (`docs/onboarding-a-country.md`):
-1. Snap the bounds from the boundary GeoJSON.
+1. Snap the bounds via the hub Step 2 onboarding wizard (it emits the `bounds` block from the boundary GeoJSON, incl. antimeridian; CDP-2).
 2. Set `region_name`, `bounds` and `weights`; set the weights to SPI-only for atoll states (EPIC-2 D-7).
 3. Set the credentials in `.env`.
 4. `fetch_raw --param all --from <start> --to latest`.

@@ -240,15 +240,32 @@ class SetupBboxAPITest(APITestCase):
         self.assertIn("North latitude must be greater than south latitude.",
                       str(response.data))
 
-    def test_post_bounding_box_invalid_e_lon_less_equal_w_lon(self):
-        """Test POST with east longitude <= west longitude."""
+    def test_post_bounding_box_zero_longitude_span(self):
+        """A zero-width box (e_lon == w_lon) must be rejected."""
         invalid_data = self.valid_bbox.copy()
-        invalid_data['e_lon'] = -20.0
+        invalid_data['e_lon'] = invalid_data['w_lon']
         response = self.client.post(self.url, invalid_data, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('non_field_errors', response.data)
-        self.assertIn("East longitude must be greater than west longitude.",
+        self.assertIn("Longitude span must be at least 0.05 degrees.",
                       str(response.data))
+
+    def test_post_bounding_box_antimeridian_crossing(self):
+        """Fiji-style bounds (w_lon > e_lon) cross the antimeridian and are
+        accepted, with the crossing preserved in the stored config."""
+        fiji = {
+            'n_lat': -12.4617,
+            's_lat': -21.0425,
+            'w_lon': 176.8999,
+            'e_lon': -178.2286,
+        }
+        response = self.client.post(self.url, fiji, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        bbox = response.data['bounding_box']
+        # Crossing preserved: west stays east of 180°, east stays west of it.
+        self.assertGreater(bbox['w_lon'], bbox['e_lon'])
+        self.assertGreater(bbox['w_lon'], 176.0)
+        self.assertLess(bbox['e_lon'], -178.0)
 
     def test_post_bounding_box_missing_secret_header(self):
         """Test POST without the required secret header."""

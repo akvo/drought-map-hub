@@ -173,24 +173,58 @@ class _Resp:
         return iter(self._chunks)
 
 
-def test_cmr_latest_granule_returns_h5_link(monkeypatch):
-    feed = {"feed": {"entry": [{"links": [
-        {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/x.xml"},
-        {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/granule.h5"},
-    ]}]}}
-    monkeypatch.setattr(fs, "source_env", lambda k: "https://cmr.earthdata.nasa.gov/search/granules.json")
+def test_cmr_granules_returns_all_h5_links(monkeypatch):
+    # Two tiles cover the bbox -> one .h5 URL per granule (the .xml links and
+    # any later links in each entry are ignored once the .h5 is found).
+    feed = {"feed": {"entry": [
+        {"links": [
+            {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/a.xml"},
+            {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/h19v11.h5"},
+        ]},
+        {"links": [
+            {"href": "https://data.lpdaac.earthdatacloud.nasa.gov/h20v11.h5"},
+        ]},
+    ]}}
+    monkeypatch.setattr(fs, "source_env", lambda k: "https://cmr/g.json")
     import requests
     monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp(json_data=feed))
-    url = fs._cmr_latest_granule("VNP13A3", 2020, 6, ESWATINI)
-    assert url.endswith("granule.h5")
+    urls = fs._cmr_granules("VNP13A3", 2020, 6, ESWATINI)
+    assert [u.rsplit("/", 1)[-1] for u in urls] == ["h19v11.h5", "h20v11.h5"]
 
 
-def test_cmr_latest_granule_raises_when_no_granule(monkeypatch):
+def test_cmr_granules_raises_when_no_granule(monkeypatch):
     import requests
+    empty = {"feed": {"entry": []}}
     monkeypatch.setattr(requests, "get",
-                        lambda *a, **k: _Resp(json_data={"feed": {"entry": []}}))
+                        lambda *a, **k: _Resp(json_data=empty))
     with pytest.raises(fs.SourceNotAvailable):
-        fs._cmr_latest_granule("VNP13A3", 2020, 6, ESWATINI)
+        fs._cmr_granules("VNP13A3", 2020, 6, ESWATINI)
+
+
+def test_cmr_granules_paginates_past_a_full_page(monkeypatch):
+    # A full first page (100 granules) must not stop the search: the second
+    # (short) page is fetched too, so all 102 tiles are returned, not 100.
+    full = {"feed": {"entry": [
+        {"links": [{"href":
+         f"https://data.lpdaac.earthdatacloud.nasa.gov/t{i}.h5"}]}
+        for i in range(100)]}}
+    short = {"feed": {"entry": [
+        {"links": [{"href": "https://data.lpdaac.earthdatacloud.nasa.gov/a.h5"}]},
+        {"links": [{"href": "https://data.lpdaac.earthdatacloud.nasa.gov/b.h5"}]},
+    ]}}
+    pages = [full, short]
+    calls = {"n": 0}
+
+    def fake_get(*a, **k):
+        page = pages[min(calls["n"], len(pages) - 1)]
+        calls["n"] += 1
+        return _Resp(json_data=page)
+
+    monkeypatch.setattr(fs, "source_env", lambda k: "https://cmr/g.json")
+    import requests
+    monkeypatch.setattr(requests, "get", fake_get)
+    urls = fs._cmr_granules("VNP13A3", 2020, 6, ESWATINI)
+    assert len(urls) == 102 and calls["n"] == 2
 
 
 def test_earthdata_download_refuses_offlist_redirect(tmp_path, monkeypatch):
@@ -243,6 +277,128 @@ def test_pick_evi2_subdataset_matches_field_not_grid():
 def test_pick_evi2_subdataset_raises_when_absent():
     with pytest.raises(RuntimeError):
         fs._pick_evi2_subdataset(['HDF5:"f.h5"://x/Data Fields/1 km monthly NDVI'])
+
+
+def test_pick_reliability_subdataset_matches_underscored_path():
+    # Real granules expose subdataset PATHS with underscores, not spaces — the
+    # form that broke the space-only matcher and killed every evi2 month.
+    subs = [
+        'HDF5:/x/f.h5://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data_Fields/1_km_monthly_EVI2',
+        'HDF5:/x/f.h5://HDFEOS/GRIDS/VIIRS_Grid_monthly_VI_1km/'
+        'Data_Fields/1_km_monthly_pixel_reliability',
+    ]
+    assert fs._pick_reliability_subdataset(subs).endswith(
+        "1_km_monthly_pixel_reliability")
+
+
+def test_pick_reliability_subdataset_none_when_absent():
+    # No reliability layer -> None, so the caller skips QC masking instead of
+    # dropping the whole month.
+    assert fs._pick_reliability_subdataset(
+        ['HDF5:"f.h5"://x/Data_Fields/1_km_monthly_EVI2']) is None
+
+
+def test_parse_viirs_tile_reads_hv_from_granule_name():
+    name = "VNP13A3.A2025001.h19v11.002.2025040000000.h5"
+    assert fs._parse_viirs_tile(name) == (19, 11)
+
+
+def test_parse_viirs_tile_raises_without_tile_id():
+    with pytest.raises(RuntimeError):
+        fs._parse_viirs_tile("VNP13A3.A2025001.002.h5")
+
+
+def test_mosaic_single_tile_georeferences_onto_bbox():
+    # A synthetic constant h19v11 tile (southern Africa), mosaicked onto a bbox
+    # that sits fully inside the tile, comes back on the bbox's 1/120° lat/lon
+    # grid with the value preserved (OQ-3). Pre-fix fetch_viirs wrote pixel
+    # indices (0.5…n); here the coordinates are real degrees.
+    import numpy as np
+
+    bbox = fs.Bounds(n_lat=-22.0, s_lat=-26.0, w_lon=14.0, e_lon=18.0)
+    tile = np.full((240, 240), 500.0)
+    data, lat, lon = fs._mosaic_sinusoidal_tiles([(tile, 19, 11)], bbox,
+                                                 nodata=-9999.0)
+    assert data.shape == (480, 480)                    # 4° / (1/120°)
+    assert 14.0 < lon[0] < 18.0 and lon[0] < lon[-1]   # W -> E, inside bbox
+    assert -26.0 < lat[-1] < -22.0 and lat[0] > lat[-1]  # N -> S, inside bbox
+    valid = data[data != -9999.0]
+    assert valid.size and np.allclose(valid, 500.0)    # value preserved
+
+
+def test_mosaic_ignores_tiles_outside_the_bbox():
+    # A second tile from the far side of the globe (h05v05) must not corrupt
+    # the mosaic: it reprojects to all-nodata over this bbox, so the covering
+    # tile's values stand.
+    import numpy as np
+
+    bbox = fs.Bounds(n_lat=-22.0, s_lat=-26.0, w_lon=14.0, e_lon=18.0)
+    here = np.full((240, 240), 500.0)
+    elsewhere = np.full((240, 240), 999.0)
+    data, _, _ = fs._mosaic_sinusoidal_tiles(
+        [(here, 19, 11), (elsewhere, 5, 5)], bbox, nodata=-9999.0)
+    valid = data[data != -9999.0]
+    assert valid.size and np.allclose(valid, 500.0)    # 999 never appears
+    assert not (data == 999.0).any()
+
+
+def test_mosaic_crossing_builds_a_continuous_0_360_axis():
+    # A crossing (Fiji-ish) bbox: the mosaic runs on one continuous 0-360 lon
+    # axis, regular across 180, and a tile covering the EAST side (negative
+    # longitude) is placed past 180 by the +360-shifted reproject (OQ-3/CDP-2).
+    import numpy as np
+    from math import radians, cos, floor
+
+    bbox = fs.Bounds(n_lat=-12.0, s_lat=-21.0, w_lon=176.5, e_lon=-177.5)
+    # (h, v) of a point on the east side (lon -179, lat -17), via the same
+    # sinusoidal forward the mosaic inverts.
+    lon_t, lat_t = -179.0, -17.0
+    x = fs._SINU_R * radians(lon_t) * cos(radians(lat_t))
+    y = fs._SINU_R * radians(lat_t)
+    h = int(floor((x - fs._SINU_X0) / fs._SINU_TILE_M))
+    v = int(floor((fs._SINU_Y0 - y) / fs._SINU_TILE_M))
+    tile = np.full((240, 240), 500.0)
+    data, lat, lon = fs._mosaic_sinusoidal_tiles(
+        [(tile, h, v)], bbox, nodata=-9999.0)
+    lon = np.asarray(lon)
+    steps = np.diff(lon)
+    assert np.allclose(steps, steps[0])        # regular across the seam
+    assert (lon > 180.0).any()                 # continuous past 180
+    assert lon[0] > 176.0 and lon[-1] < 183.0  # spans w_lon .. e_lon+360
+    assert (data != -9999.0).any()             # the east tile landed past 180
+
+
+def test_stitch_lon_joins_halves_onto_continuous_axis(tmp_path):
+    import numpy as np
+    import netCDF4
+
+    west, east, out = tmp_path / "w.nc", tmp_path / "e.nc", tmp_path / "o.nc"
+    lat = [-12.0, -12.1]
+    fs.write_grid_nc(west, {"v": np.array([[1.0, 2.0], [3.0, 4.0]])},
+                     lat, [179.85, 179.95], {})
+    fs.write_grid_nc(east, {"v": np.array([[5.0, 6.0], [7.0, 8.0]])},
+                     lat, [-179.95, -179.85], {})
+    fs._stitch_lon(west, east, out)
+    with netCDF4.Dataset(out) as ds:
+        lon = np.asarray(ds.variables["lon"][:])
+        v = np.asarray(ds.variables["v"][:])
+    # East lons shift +360 (180.05, 180.15): continuous, regular 0.1 step.
+    assert np.allclose(lon, [179.85, 179.95, 180.05, 180.15])
+    assert np.allclose(np.diff(lon), 0.1)
+    assert np.allclose(v, [[1, 2, 5, 6], [3, 4, 7, 8]])
+
+
+def test_stitch_lon_rejects_mismatched_lat(tmp_path):
+    import numpy as np
+
+    west, east, out = tmp_path / "w.nc", tmp_path / "e.nc", tmp_path / "o.nc"
+    fs.write_grid_nc(west, {"v": np.array([[1.0, 2.0]])},
+                     [-12.0], [179.9, 179.95], {})
+    fs.write_grid_nc(east, {"v": np.array([[5.0], [6.0]])},
+                     [-12.0, -12.1], [-179.9], {})
+    with pytest.raises(ValueError):
+        fs._stitch_lon(west, east, out)
 
 
 def test_earthdata_download_accepts_cloudfront_redirect(tmp_path, monkeypatch):

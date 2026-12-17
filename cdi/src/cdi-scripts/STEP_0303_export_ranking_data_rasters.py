@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import os
-from libs.config_reader import ConfigParser
+from libs.config_reader import ConfigParser, GRID_STEP
 from libs.file_operations import FileHandler
 import libs.netcdf_functions as netcdf
 from STEP_0302_rank_cdi_pooled import ranking_mode
@@ -121,7 +121,7 @@ class NetCDFtoTIFF:
                 input_data_set.close()
 
     def __get_transformation(self):
-        res = 0.05
+        res = GRID_STEP
         try:
             self.__transform = Affine.translation(self.__longitudes[0] - res / 2, self.__latitudes[0] + res / 2) * Affine.scale(res, -res)
         except ValueError:

@@ -3,6 +3,8 @@ from netCDF4 import Dataset
 import numpy as np
 from datetime import datetime
 
+from libs.config_reader import GRID_STEP
+
 
 def open_dataset(file_path, action='r'):
     """
@@ -182,8 +184,8 @@ def initialize_dataset(file_path, properties):
         data_set.MAP_PROJECTION = "EPSG:4326"
         data_set.SOUTH_WEST_CORNER_LAT = np.float32(latitudes[0])
         data_set.SOUTH_WEST_CORNER_LON = np.float32(longitudes[0])
-        data_set.DX = np.float32(0.05)
-        data_set.DY = np.float32(0.05)
+        data_set.DX = np.float32(GRID_STEP)
+        data_set.DY = np.float32(GRID_STEP)
         data_set.missing_value = -9999.0
         return data_set
     except IOError:

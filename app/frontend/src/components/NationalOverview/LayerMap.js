@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ReactCompareSlider } from "react-compare-slider";
 import { feature } from "topojson-client";
+import { unwrapAntimeridian } from "@/lib/geo";
 import {
   DEFAULT_CENTER,
   DROUGHT_CATEGORY_COLOR,
@@ -189,10 +190,15 @@ const ChoroplethLayer = ({ layer, onAdminSelect, selectedId }) => {
 
 const asFeatureCollection = (data) => {
   if (data?.type !== "Topology") {
-    return data;
+    // Plain GeoJSON passthrough — unwrap it too, so dateline-crossing zones
+    // render on one continuous frame like the TopoJSON branch below.
+    return data ? unwrapAntimeridian(data) : data;
   }
   const objectKey = Object.keys(data.objects || {})[0];
-  return objectKey ? feature(data, data.objects[objectKey]) : null;
+  if (!objectKey) {
+    return null;
+  }
+  return unwrapAntimeridian(feature(data, data.objects[objectKey]));
 };
 
 const VectorLayer = ({ layer }) => {

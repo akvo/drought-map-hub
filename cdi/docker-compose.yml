@@ -7,13 +7,46 @@ services:
     container_name: cdi
     volumes:
       - input_data:/app/input_data
+      - working_data:/app/working_data
       - output_data:/app/output_data
       - logs:/app/logs
       # Mount the whole config dir (not the single JSON as .conf): change-cdi-*.sh
       # rewrite /app/config/cdi_project_settings.json, and job.sh syncs it to the
       # scripts' .conf at run start. A single-file bind mount breaks both.
       - ./config:/app/config
-      - ./.env:/app/.env
+    # Map each var explicitly (like app/docker-compose.yml). Compose
+    # interpolates each $VAR from ./.env in this directory. Both the Python
+    # scripts (os.environ) and the job_*.sh wrappers (which `docker exec`
+    # inherits) read these from the container environment, so no .env file is
+    # mounted. When you add a var to .env, add it here too (an explicit map
+    # does not auto-track).
+    environment:
+      # Source endpoints / products
+      - CHIRPS_URL_TEMPLATE=$CHIRPS_URL_TEMPLATE
+      - CHIRPS_VERSION=$CHIRPS_VERSION
+      - FLDAS_URL_TEMPLATE=$FLDAS_URL_TEMPLATE
+      - ERA5_DATASET=$ERA5_DATASET
+      - ERA5_VARIABLES=$ERA5_VARIABLES
+      - VIIRS_CMR_URL=$VIIRS_CMR_URL
+      # NDMC reference download datasets (CDP-5 validation)
+      - DOWNLOAD_NDMC_BASE_URL=$DOWNLOAD_NDMC_BASE_URL
+      - DOWNLOAD_ESI_DATASET=$DOWNLOAD_ESI_DATASET
+      - DOWNLOAD_EVI2_DATASET=$DOWNLOAD_EVI2_DATASET
+      - DOWNLOAD_SPI_DATASET=$DOWNLOAD_SPI_DATASET
+      - DOWNLOAD_SM_DATASET=$DOWNLOAD_SM_DATASET
+      # Earthdata (VIIRS/FLDAS) + ECMWF (ERA5-Land) credentials
+      - EARTHDATA_USERNAME=$EARTHDATA_USERNAME
+      - EARTHDATA_PASSWORD=$EARTHDATA_PASSWORD
+      - ECMWF_API_KEY=$ECMWF_API_KEY
+      - ECMWF_API_URL=$ECMWF_API_URL
+      # GeoNode upload target
+      - GEONODE_URL=$GEONODE_URL
+      - GEONODE_USERNAME=$GEONODE_USERNAME
+      - GEONODE_PASSWORD=$GEONODE_PASSWORD
+      - ENABLE_GEONODE_UPLOAD=${ENABLE_GEONODE_UPLOAD:-}
+      # Hub push target (GeoNode-less path, CDP-7/CDP-8)
+      - DROUGHTMAP_HUB_URL=$DROUGHTMAP_HUB_URL
+      - DROUGHTMAP_HUB_API_KEY=$DROUGHTMAP_HUB_API_KEY
     working_dir: /app
     # Don't run the script immediately; let user exec into container
     command: ["sleep", "infinity"]
@@ -21,5 +54,6 @@ services:
 # In Production, use named volumes to persist data
 volumes:
   input_data:
+  working_data:  # fetch_raw -> regrid/index/baseline stages (resumability)
   output_data:
   logs:

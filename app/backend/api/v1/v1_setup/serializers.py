@@ -292,6 +292,16 @@ class BoundingBoxSerializer(serializers.Serializer):
         """
         return round(round(value / grid_spacing) * grid_spacing, 3)
 
+    @staticmethod
+    def _lon_span(w_lon, e_lon):
+        """
+        Longitude span measured eastward from w_lon to e_lon.
+        e_lon < w_lon marks a box that crosses the antimeridian
+        (the CDP-2 convention), so wrap the span through 180.
+        """
+        span = e_lon - w_lon
+        return span + 360 if span < 0 else span
+
     def _validate_grid_alignment(self, data):
         """
         Validate that bounding box coordinates align with HDF grid
@@ -303,7 +313,9 @@ class BoundingBoxSerializer(serializers.Serializer):
             aligned_data[key] = self._align_to_grid(value)
         # Calculate dimensions that would be generated
         lat_span = abs(aligned_data['n_lat'] - aligned_data['s_lat'])
-        lon_span = abs(aligned_data['e_lon'] - aligned_data['w_lon'])
+        lon_span = self._lon_span(
+            aligned_data['w_lon'], aligned_data['e_lon']
+        )
         # Calculate rows and columns (same logic as HDFSubGrid)
         rows = int(lat_span * 20) + 1  # 0.05 deg spacing = 20 rows/degree
         columns = int(lon_span * 20) + 1  # 0.05 deg spacing = 20 cols/degree
@@ -339,21 +351,18 @@ class BoundingBoxSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 "East longitude must be between -180 and 180."
             )
-        # Validate ordering
+        # Validate ordering. e_lon < w_lon is allowed: it marks a box that
+        # crosses the antimeridian (CDP-2), measured eastward via _lon_span.
         if data['n_lat'] <= data['s_lat']:
             raise serializers.ValidationError(
                 "North latitude must be greater than south latitude."
-            )
-        if data['e_lon'] <= data['w_lon']:
-            raise serializers.ValidationError(
-                "East longitude must be greater than west longitude."
             )
         # Validate minimum area size
         if abs(data['n_lat'] - data['s_lat']) < 0.05:
             raise serializers.ValidationError(
                 "Latitude span must be at least 0.05 degrees."
             )
-        if abs(data['e_lon'] - data['w_lon']) < 0.05:
+        if self._lon_span(data['w_lon'], data['e_lon']) < 0.05:
             raise serializers.ValidationError(
                 "Longitude span must be at least 0.05 degrees."
             )
