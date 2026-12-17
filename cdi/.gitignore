@@ -197,3 +197,7 @@ geonode_category.json
 /input_data/
 /output_data/
 /logs/
+
+# Runtime per-region config, synced from config/cdi_project_settings.json
+# (gitignored). The reader falls back to cdi_project_settings.json.example.
+/src/cdi-scripts/cdi_project_settings.conf

@@ -5,8 +5,10 @@
 **Task ID**: CDP-4 (sub-task of [EPIC-2](cdi-inhouse-percentiles.md))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-10-12
-**Status**: Draft
+**Status**: Fully implemented (2026-12-15)
 **Repo affected**: `drought-map-hub` → `cdi/` (after the [CDP-0](CDP-0_port-eswatini-pipeline.md) port; file/line refs to existing code point at the `eswatini-droughtmap-hub-cdi` source until then)
+
+> **Implemented 2026-12-15** (`cdi/src/cdi-scripts/libs/percentiles.py`, `STEP_0110_compute_inhouse_percentiles.py`): `percentile_gaussian` (clip ±clip_sigma) and `percentile_empirical` (mid-rank) with self-checks; `build_baseline` freezes a vintage `working_data/baseline/{param}_{region}_v{end_year}.nc` with dims `(month=12, year, lat, lon)`. STEP_0110 writes the unchanged `output_data/STEP_0100_{PARAM}_pct_rank_{region}.nc` contract and takes `--rebuild-baseline --end-year`. SPI skips standardisation (mu=0, sigma=1). **Simplification (ponytail):** the vintage stores `sample` + `n_valid` only; `mu`/`sigma` are recomputed from the sample on load (same numbers, no drift). Validated on real Fiji data: SPI produced a full map across the antimeridian; ESI/SM came back all-nodata under the `min_years=10` floor (only ~2 years fetched), exactly the designed guard.
 
 ---
 
