@@ -1,0 +1,3 @@
+# Built Sphinx HTML dropped here by CI before the nginx image build.
+/documentation/*
+!/documentation/.gitkeep

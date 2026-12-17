@@ -66,6 +66,21 @@ jobs:
             akvo/akvo-node-18-alpine:20230831.105309.b9593b7 \
             -c "yarn install --no-progress --frozen-lockfile && yarn build"
 
+      # Build the Sphinx handbook and drop the HTML into the nginx build
+      # context, so the next step bakes it into the nginx image. The
+      # akvo-sphinx image has Sphinx but not myst-parser/mermaid, so install
+      # the pinned build deps first (see docs/documentation/requirements.txt).
+      - name: Build Documentation
+        working-directory: src/docs/documentation
+        run: |
+          docker run -i --rm -v "$(pwd):/docs" \
+            akvo/akvo-sphinx:20220525.082728.594558b \
+            sh -c "pip install -r requirements.txt && make html"
+          rm -rf ../../app/nginx/documentation
+          mkdir -p ../../app/nginx/documentation
+          cp -r build/html/. ../../app/nginx/documentation/
+        shell: bash
+
       - name: Docker Build Nginx
         uses: ./composite-actions/.github/actions/docker-build
         with:

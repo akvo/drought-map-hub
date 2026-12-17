@@ -1,0 +1,3 @@
+# Keeps app/nginx/documentation/ present so the nginx Dockerfile's
+# `COPY documentation ...` always resolves. CI fills this directory with the
+# built Sphinx HTML before building the image; the HTML itself is gitignored.
