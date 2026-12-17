@@ -80,6 +80,19 @@ def test_fetch_one_404_records_missing_not_fatal(tmp_path):
     assert miss["param"] == "spi" and miss["year"] == 2027
 
 
+def test_fetch_one_rejects_oversized_content_length(tmp_path):
+    resp = FakeResp(200, b"x" * 2048)
+    resp.headers["Content-Length"] = str(f.MAX_DOWNLOAD_BYTES + 1)
+    session = FakeSession([resp])
+    with pytest.raises(SystemExit):
+        f.fetch_one(
+            session, "esi", "era5_esi_1mn", 2015, 3,
+            tmp_path, f.NDMC_BASE, prior={},
+        )
+    # nothing pinned to disk
+    assert not (tmp_path / "era5_esi_1mn_2015-03-01.tif").exists()
+
+
 def test_fetch_one_reuses_pinned_file_without_redownload(tmp_path):
     body = b"y" * 2048
     (tmp_path / "era5_esi_1mn_2015-03-01.tif").write_bytes(body)

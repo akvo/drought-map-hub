@@ -38,6 +38,9 @@ NDMC_DATASET = {
     "sm": "noah_soilm_1mn",
 }
 REQUEST_TIMEOUT = 120
+# Guard against a misbehaving or malicious --base-url: NDMC monthly tifs are a
+# few MB, so anything past this is not a reference file we should pin.
+MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
 
 def ndmc_url(dataset, year, month, base_url=NDMC_BASE):
@@ -115,7 +118,18 @@ def fetch_one(session, param, dataset, year, month, out_dir, base_url, prior):
         return None, {"param": param, "year": year, "month": month, "url": url}
     resp.raise_for_status()
 
+    declared = resp.headers.get("Content-Length")
+    if declared and declared.isdigit() and int(declared) > MAX_DOWNLOAD_BYTES:
+        raise SystemExit(
+            f"{filename}: server declares {declared} B, over the "
+            f"{MAX_DOWNLOAD_BYTES} B cap"
+        )
     data = resp.content
+    if len(data) > MAX_DOWNLOAD_BYTES:
+        raise SystemExit(
+            f"{filename}: downloaded {len(data)} B, over the "
+            f"{MAX_DOWNLOAD_BYTES} B cap"
+        )
     digest = sha256_of(data)
     tmp = dest.with_suffix(".tif.tmp")
     tmp.write_bytes(data)
