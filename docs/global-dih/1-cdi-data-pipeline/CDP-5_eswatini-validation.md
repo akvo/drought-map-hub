@@ -168,6 +168,12 @@ python cdi/src/cdi-scripts/compare_ndmc.py --region Eswatini --from 2012-01 --to
   source ("NDVI and EVI2 with modeled backups", Q3) we cannot reproduce from
   14 years of VNP13A3. This is a known source mismatch, not a pipeline bug.
   The CDI weights became esi 0.4286 / spi 0.4286 / sm 0.1428 / evi2 0.
+- **MOD13A3 (MODIS Terra) was tested as the likely NDMC EVI2 backbone and
+  rejected** (`src/validation/spike_mod13a3_gee.py`, exported via Earth Engine,
+  2012–2025, 168 months): its EVI2 field correlates r = **0.477** with NDMC's
+  `evi2_1mn` — *worse* than the VIIRS ~0.57 it would replace. No raw source
+  swap closes the gate; EVI2 stays excluded. (Terra also retires 2026-12-01,
+  so it is not a durable feed regardless.)
 - Under these two decisions the combined CDI passes both gates.
 
 ---

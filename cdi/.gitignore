@@ -204,3 +204,8 @@ geonode_category.json
 # Runtime per-region config, synced from config/cdi_project_settings.json
 # (gitignored). The reader falls back to cdi_project_settings.json.example.
 /src/cdi-scripts/cdi_project_settings.conf
+
+# CDP-5 MODIS spike outputs — regenerated via Earth Engine export (D-4),
+# produced by src/validation/spike_mod13a3_gee.py. Data, not source.
+/working_data/spike_mod13a3/
+/working_data/spike_mod13a3.zip
