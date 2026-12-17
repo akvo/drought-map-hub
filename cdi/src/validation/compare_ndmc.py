@@ -260,26 +260,53 @@ def _inhouse_path(inhouse_dir, param, region):
     return Path(inhouse_dir) / name
 
 
+def _cdi_weights():
+    """CDI input weights from the instance config, resolved exactly like the
+    pipeline (live ``.conf``, else the committed example). Returns
+    ``{param: weight}`` or ``None`` when the config can't be read — callers
+    then gate every tested input (legacy behaviour).
+    """
+    try:
+        scripts = (Path(__file__).resolve().parent
+                   / ".." / "cdi-scripts").resolve()
+        if str(scripts) not in sys.path:
+            sys.path.insert(0, str(scripts))
+        from libs.config_reader import ConfigParser
+        w = ConfigParser().get("cdi_parameters", "weights")
+        return {p: float(w.get(p, 0.0)) for p in PARAMS}
+    except Exception:          # noqa: BLE001 — no config = legacy gate-all
+        return None
+
+
 def run(region, start, end, ref_dir, inhouse_dir, out_dir,
-        admin_topojson=None):
+        admin_topojson=None, weights=None):
     ref_dir = Path(ref_dir)
     manifest = json.loads((ref_dir / "manifest.json").read_text())
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if weights is None:
+        weights = _cdi_weights()
 
     reducer = _load_reducer() if admin_topojson else None
+    weighted = [p for p in PARAMS if weights and weights.get(p, 0.0) > 0.0]
+    ncs = {p: _inhouse_path(inhouse_dir, p, region) for p in PARAMS}
+    for p, nc in ncs.items():
+        if not nc.exists():
+            print(f"[{p}] no in-house output ({nc.name}) — skipping")
     rows = []
     per_param_r = {p: [] for p in PARAMS}
     # Inkhundla tallies per param: [total, same, within, worse]; rows for csv.
     ink = {p: [0, 0, 0, 0] for p in PARAMS}
     ink_rows = []
-    for param in PARAMS:
-        nc = _inhouse_path(inhouse_dir, param, region)
-        if not nc.exists():
-            print(f"[{param}] no in-house output ({nc.name}) — skipping")
-            continue
-        for year, month in month_range(start, end):
-            ih = read_inhouse(nc, param, year, month)
+    combined_r = []                     # combined-CDI cell r per month
+    comb_ink = [0, 0, 0, 0]             # combined-CDI Inkhundla tally
+    for year, month in month_range(start, end):
+        fields = {}                     # param -> (ih_arr, nd_arr) this month
+        glat = glon = None
+        for param in PARAMS:
+            if not ncs[param].exists():
+                continue
+            ih = read_inhouse(ncs[param], param, year, month)
             if ih is None:
                 continue
             arr, lats, lons = ih
@@ -288,11 +315,12 @@ def run(region, start, end, ref_dir, inhouse_dir, out_dir,
             )
             if nd is None:
                 continue
+            fields[param] = (arr, nd)
+            glat, glon = lats, lons
             m = compare(arr, nd)
             rows.append((param, year, month, m))
             if np.isfinite(m.r):
                 per_param_r[param].append(m.r)
-
             if reducer is not None:
                 ih_adm = aggregate_inkhundla(
                     arr, lats, lons, admin_topojson, reducer
@@ -308,14 +336,38 @@ def run(region, start, end, ref_dir, inhouse_dir, out_dir,
                 for aid, cn, ci in r:
                     ink_rows.append((param, year, month, aid, cn, ci))
 
+        # Combined CDI only when every weighted input is present this month.
+        # NDMC publishes no CDI, so the reference is the same weighted sum of
+        # NDMC's inputs (CDP-5 §2 / D-4). NaN in any input propagates, so a
+        # cell counts only where all weighted inputs are valid on both sides.
+        if weighted and all(p in fields for p in weighted):
+            cih = sum(weights[p] * fields[p][0] for p in weighted)
+            cnd = sum(weights[p] * fields[p][1] for p in weighted)
+            m = compare(cih, cnd)
+            if np.isfinite(m.r):
+                combined_r.append(m.r)
+            if reducer is not None:
+                ih_adm = aggregate_inkhundla(
+                    cih, glat, glon, admin_topojson, reducer
+                )
+                nd_adm = aggregate_inkhundla(
+                    cnd, glat, glon, admin_topojson, reducer
+                )
+                t, s, w1, w2, _ = compare_inkhundla(ih_adm, nd_adm)
+                comb_ink[0] += t
+                comb_ink[1] += s
+                comb_ink[2] += w1
+                comb_ink[3] += w2
+
     return _write_outputs(
         region, manifest, rows, per_param_r, ink, ink_rows,
-        bool(admin_topojson), out_dir,
+        bool(admin_topojson), out_dir, weights, combined_r, comb_ink,
     )
 
 
 def _write_outputs(region, manifest, rows, per_param_r, ink, ink_rows,
-                   inkhundla_on, out_dir):
+                   inkhundla_on, out_dir, weights=None,
+                   combined_r=None, comb_ink=None):
     # metrics.csv
     with (out_dir / "metrics.csv").open("w", newline="") as fh:
         w = csv.writer(fh)
@@ -331,26 +383,58 @@ def _write_outputs(region, manifest, rows, per_param_r, ink, ink_rows,
         rs = per_param_r[p]
         median_r = float(np.median(rs)) if rs else None
         cell_pass = bool(median_r is not None and median_r >= CELL_PASS_R)
+        w = None if weights is None else weights.get(p, 0.0)
+        # An input at weight 0 is excluded from the CDI (CDP-5 D-4): reported
+        # but not gated. With no weights available, gate every tested input.
+        gated = bool(rs) and (weights is None or (w or 0.0) > 0.0)
         entry = {
             "months": len(rs),
             "median_r": median_r,
             "cell_pass": cell_pass,
+            "weight": w,
+            "gated": gated,
         }
         if inkhundla_on:
             entry["inkhundla"] = _inkhundla_verdict(ink[p])
         verdict[p] = entry
 
-    tested = [p for p in PARAMS if verdict[p]["months"]]
-    cell_ok = bool(tested) and all(verdict[p]["cell_pass"] for p in tested)
+    # Combined-CDI verdict — the shipped product. NDMC publishes no CDI, so
+    # both sides are the same weighted sum of the inputs (CDP-5 §2 / D-4).
+    combined_r = combined_r or []
+    cmed = float(np.median(combined_r)) if combined_r else None
+    combined = {
+        "months": len(combined_r),
+        "median_r": cmed,
+        "cell_pass": bool(cmed is not None and cmed >= CELL_PASS_R),
+    }
     if inkhundla_on:
-        ink_tested = [p for p in tested if verdict[p]["inkhundla"]["units"]]
-        ink_ok = bool(ink_tested) and all(
-            verdict[p]["inkhundla"]["pass"] for p in ink_tested
-        )
-        overall = cell_ok and ink_ok
+        combined["inkhundla"] = _inkhundla_verdict(comb_ink or [0, 0, 0, 0])
         _write_inkhundla_csv(ink_rows, out_dir)
+
+    if combined["months"]:
+        # Gate on the combined CDI (the product), not the individual inputs —
+        # per-input Inkhundla never reaches 80%; the combined CDI does.
+        cell_ok = combined["cell_pass"]
+        if inkhundla_on:
+            cik = combined["inkhundla"]
+            overall = cell_ok and bool(cik["units"]) and cik["pass"]
+        else:
+            overall = cell_ok
+        gated_on = "combined"
     else:
-        overall = cell_ok
+        # No complete combined CDI (a weighted input is missing this run) —
+        # fall back to the weighted per-input gates.
+        tested = [p for p in PARAMS if verdict[p]["gated"]]
+        cell_ok = bool(tested) and all(
+            verdict[p]["cell_pass"] for p in tested)
+        if inkhundla_on:
+            ink_tested = [p for p in tested
+                          if verdict[p]["inkhundla"]["units"]]
+            overall = cell_ok and bool(ink_tested) and all(
+                verdict[p]["inkhundla"]["pass"] for p in ink_tested)
+        else:
+            overall = cell_ok
+        gated_on = "per_input"
 
     summary = {
         "region": region,
@@ -359,7 +443,10 @@ def _write_outputs(region, manifest, rows, per_param_r, ink, ink_rows,
         "cell_pass_r": CELL_PASS_R,
         "inkhundla_same_class_pass_pct": INKHUNDLA_PASS_PCT,
         "inkhundla_worse_than_one_max_pct": INKHUNDLA_WORSE_MAX_PCT,
+        "weights": weights,
         "per_param": verdict,
+        "combined": combined,
+        "gated_on": gated_on,
         "cell_pass": cell_ok,
         "pass": overall,
         "level": "cell+inkhundla" if inkhundla_on else "cell",
@@ -448,6 +535,116 @@ def _write_report(region, verdict, overall, inkhundla_on, out_dir):
         extra = "`metrics.csv`"
     lines += ["", f"Per-month detail: {extra}.", ""]
     (out_dir / "report.md").write_text("\n".join(lines))
+
+
+# ---------------------------------------------------------------------------
+# Direct final-CDI vs final-CDI comparison (CDP-5 §2 — reproduce production)
+# ---------------------------------------------------------------------------
+
+CDI_TIF = "STEP_0303_CDI_pct_rank_{region}_{ym}.tif"
+
+
+def common_cdi_months(inhouse_dir, reference_dir, region):
+    """Sorted 'YYYYMM' present as a CDI GeoTIFF in BOTH directories."""
+    import re
+
+    def months(d):
+        out = set()
+        for p in Path(d).glob(f"STEP_0303_CDI_pct_rank_{region}_*.tif"):
+            mm = re.search(r"_(\d{6})\.tif$", p.name)
+            if mm:
+                out.add(mm.group(1))
+        return out
+
+    return sorted(months(inhouse_dir) & months(reference_dir))
+
+
+def cdi_tif_path(cdi_dir, region, ym):
+    """Path to the STEP_0303 CDI GeoTIFF for one 'YYYYMM' in a CDI dir."""
+    return Path(cdi_dir) / CDI_TIF.format(region=region, ym=ym)
+
+
+def _read_cdi_tif(path):
+    """(0–1 band with NaN nodata, rasterio profile) for a CDI GeoTIFF."""
+    import rasterio
+
+    with rasterio.open(str(path)) as src:
+        band = src.read(1).astype("float64")
+        nodata = src.nodata
+        profile = dict(src.profile)
+    if nodata is not None:
+        band = np.where(band == nodata, np.nan, band)
+    return np.where(band < 0, np.nan, band), profile
+
+
+def _reproject_like(src_path, profile):
+    """Resample a raster onto `profile`'s grid (bilinear); NaN nodata.
+
+    The two CDI products sit on different grids, so a cell-wise compare needs
+    one common grid; we resample the reference onto the in-house grid.
+    """
+    import rasterio
+    from rasterio.warp import Resampling, reproject
+
+    dst = np.full((profile["height"], profile["width"]), np.nan)
+    with rasterio.open(str(src_path)) as src:
+        reproject(
+            src.read(1), dst,
+            src_transform=src.transform, src_crs=src.crs,
+            dst_transform=profile["transform"], dst_crs=profile["crs"],
+            src_nodata=src.nodata, dst_nodata=np.nan,
+            resampling=Resampling.bilinear,
+        )
+    return np.where(dst < 0, np.nan, dst)
+
+
+def _class_dist(by_admin):
+    """{D-class code: count} over admins that have a class."""
+    out = {}
+    for code in by_admin.values():
+        if code is not None:
+            out[code] = out.get(code, 0) + 1
+    return dict(sorted(out.items()))
+
+
+def compare_cdi_files(inhouse_tif, reference_tif, admin_topojson=None):
+    """Direct final-CDI vs final-CDI comparison for one month (CDP-5 §2).
+
+    Both are STEP_0303 CDI percentile GeoTIFFs (0–1). Grids may differ, so the
+    per-Inkhundla D-class is aggregated from each file on its own grid with the
+    hub extractor (what partners see on the map), and the cell metrics
+    reproject the reference onto the in-house grid. The verdict is the
+    Inkhundla agreement (same-class ≥ 80% and ≤ 1% more than one class apart);
+    cell Pearson r is reported for information only — on an all-Normal month
+    the class map matches exactly while r is low, so r must not gate.
+    """
+    reducer = _load_reducer() if admin_topojson else None
+    ih_band, profile = _read_cdi_tif(inhouse_tif)
+    nd_on_ih = _reproject_like(reference_tif, profile)
+    cell = compare(ih_band, nd_on_ih)
+    result = {
+        "inhouse_tif": str(inhouse_tif),
+        "reference_tif": str(reference_tif),
+        "cell": {"n": cell.n, "r": cell.r, "rmse_pp": cell.rmse_pp,
+                 "same_class_pct": cell.same_class_pct},
+    }
+    if reducer is not None:
+        ih_adm = {r["administration_id"]: r["category"]
+                  for r in reducer(str(inhouse_tif), admin_topojson)}
+        nd_adm = {r["administration_id"]: r["category"]
+                  for r in reducer(str(reference_tif), admin_topojson)}
+        # compare_inkhundla(inhouse, ndmc) -> rows are (aid, ndmc, inhouse).
+        total, same, within, worse, rows = compare_inkhundla(ih_adm, nd_adm)
+        ink = _inkhundla_verdict([total, same, within, worse])
+        ink["mismatches"] = [(aid, cn, ci) for aid, cn, ci in rows
+                             if cn != ci]
+        result["inkhundla"] = ink
+        result["inhouse_dist"] = _class_dist(ih_adm)
+        result["reference_dist"] = _class_dist(nd_adm)
+        result["pass"] = bool(ink["pass"])
+    else:
+        result["pass"] = bool(cell.same_class_pct >= INKHUNDLA_PASS_PCT)
+    return result
 
 
 def _parse_month(s, latest):

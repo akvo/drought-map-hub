@@ -210,6 +210,89 @@ def test_run_with_inkhundla_writes_agreement_and_passes(tmp_path):
     assert (out / "inkhundla_agreement.csv").exists()
 
 
+def test_weight_zero_input_is_reported_but_not_gated(tmp_path):
+    # ESI (gated) matches perfectly; EVI2 is anti-correlated (would fail the
+    # cell gate) but carries weight 0 — it must not fail the overall verdict.
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    ih = tmp_path / "inhouse"
+    ih.mkdir()
+    arr = np.array([[0.1, 0.5], [0.9, 0.25]])
+    _write_inhouse_nc(ih / "STEP_0100_ESI_pct_rank_Eswatini.nc",
+                      "esi", 2015, 3, arr)
+    _write_inhouse_nc(ih / "STEP_0100_EVI2_pct_rank_Eswatini.nc",
+                      "evi2", 2015, 3, arr)
+    esi_tif = ref / "era5_esi_1mn_2015-03-01.tif"
+    evi2_tif = ref / "evi2_1mn_2015-03-01.tif"
+    _write_ndmc_tif(esi_tif, arr * 100.0)            # r = 1
+    _write_ndmc_tif(evi2_tif, (1.0 - arr) * 100.0)   # r = -1 -> would fail
+    (ref / "manifest.json").write_text(json.dumps({"files": [
+        {"param": "esi", "year": 2015, "month": 3, "filename": esi_tif.name},
+        {"param": "evi2", "year": 2015, "month": 3, "filename": evi2_tif.name},
+    ]}))
+    out = tmp_path / "out"
+    weights = {"esi": 0.5, "evi2": 0.0, "spi": 0.5, "sm": 0.0}
+    summary = c.run("Eswatini", (2015, 3), (2015, 3), ref, ih, out,
+                    weights=weights)
+    assert summary["per_param"]["evi2"]["cell_pass"] is False
+    assert summary["per_param"]["evi2"]["gated"] is False
+    assert summary["per_param"]["evi2"]["weight"] == 0.0
+    assert summary["per_param"]["esi"]["gated"] is True
+    assert summary["pass"] is True          # evi2's failure does not gate
+
+
+def test_common_cdi_months(tmp_path):
+    ih = tmp_path / "ih"
+    nd = tmp_path / "nd"
+    ih.mkdir()
+    nd.mkdir()
+    for d, months in ((ih, ["202508", "202509"]), (nd, ["202509", "202510"])):
+        for ym in months:
+            (d / f"STEP_0303_CDI_pct_rank_Eswatini_{ym}.tif").write_text("x")
+    assert c.common_cdi_months(ih, nd, "Eswatini") == ["202509"]
+
+
+def test_compare_cdi_files_identical_passes(tmp_path):
+    geo = tmp_path / "admin.geojson"
+    _write_admin_geojson(geo)
+    arr = np.array([[0.1, 0.5], [0.9, 0.25]])    # 0–1 CDI percentiles
+    ih = tmp_path / "ih.tif"
+    nd = tmp_path / "nd.tif"
+    _write_ndmc_tif(ih, arr)
+    _write_ndmc_tif(nd, arr.copy())
+    res = c.compare_cdi_files(ih, nd, str(geo))
+    assert res["inkhundla"]["same_class_pct"] == 100.0
+    assert res["inkhundla"]["mismatches"] == []
+    assert res["pass"] is True
+    assert res["cell"]["r"] == pytest.approx(1.0)
+    assert res["inhouse_dist"] == res["reference_dist"]
+
+
+def test_compare_cdi_files_divergent_fails(tmp_path):
+    geo = tmp_path / "admin.geojson"
+    _write_admin_geojson(geo)
+    ih = tmp_path / "ih.tif"
+    nd = tmp_path / "nd.tif"
+    _write_ndmc_tif(ih, np.array([[0.01, 0.01], [0.01, 0.01]]))   # all D4
+    _write_ndmc_tif(nd, np.array([[0.9, 0.9], [0.9, 0.9]]))       # all Normal
+    res = c.compare_cdi_files(ih, nd, str(geo))
+    assert res["inkhundla"]["same_class_pct"] == 0.0
+    assert res["pass"] is False
+    assert len(res["inkhundla"]["mismatches"]) == 2       # both admins differ
+
+
+def test_compare_cdi_files_no_topojson_uses_cell(tmp_path):
+    arr = np.array([[0.1, 0.5], [0.9, 0.25]])
+    ih = tmp_path / "ih.tif"
+    nd = tmp_path / "nd.tif"
+    _write_ndmc_tif(ih, arr)
+    _write_ndmc_tif(nd, arr.copy())
+    res = c.compare_cdi_files(ih, nd)             # no admin -> cell fallback
+    assert "inkhundla" not in res
+    assert res["cell"]["same_class_pct"] == 100.0
+    assert res["pass"] is True
+
+
 def test_run_end_to_end_pass(tmp_path):
     ref = tmp_path / "ref"
     ref.mkdir()
