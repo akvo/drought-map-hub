@@ -57,7 +57,7 @@
       {
         "label": "LST Weight",
         "name": "lst_weight",
-        "value": "0.4286"
+        "value": "0.45"
       },
       {
         "label": "NDVI Weight",
@@ -67,12 +67,12 @@
       {
         "label": "SM Weight",
         "name": "sm_weight",
-        "value": "0.1428"
+        "value": "0.10"
       },
       {
         "label": "SPI Weight",
         "name": "spi_weight",
-        "value": "0.4286"
+        "value": "0.45"
       }
     ],
     "plugins": {

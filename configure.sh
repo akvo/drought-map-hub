@@ -334,10 +334,10 @@ cat > cdi/config/cdi_project_settings.json << EOF
             "sm": "sm_pct_rank"
         },
         "weights": {
-            "esi": 0.4286,
+            "esi": 0.45,
             "evi2": 0.0,
-            "spi": 0.4286,
-            "sm": 0.1428
+            "spi": 0.45,
+            "sm": 0.10
         }
     },
     "map_template": "dmh_template.qpt",

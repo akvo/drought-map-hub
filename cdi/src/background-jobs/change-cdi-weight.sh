@@ -10,7 +10,7 @@ fi
 # and exits the script with a non-zero status.
 usage() {
     echo "Usage: $0 [--esi_weight=<value>] [--evi2_weight=<value>] [--spi_weight=<value>] [--sm_weight=<value>]"
-    echo "Example: $0 --esi_weight=0.4286 --evi2_weight=0.0 --spi_weight=0.4286 --sm_weight=0.1428"
+    echo "Example: $0 --esi_weight=0.45 --evi2_weight=0.0 --spi_weight=0.45 --sm_weight=0.10"
     exit 1
 }
 # Check if arguments are provided and validate their naming
@@ -27,10 +27,10 @@ for arg in "$@"; do
     esac
 done
 # Initialize variables
-ESI_WEIGHT=0.4286
+ESI_WEIGHT=0.45
 EVI2_WEIGHT=0.0
-SPI_WEIGHT=0.4286
-SM_WEIGHT=0.1428
+SPI_WEIGHT=0.45
+SM_WEIGHT=0.10
 
 # Parse command line arguments
 for arg in "$@"; do
