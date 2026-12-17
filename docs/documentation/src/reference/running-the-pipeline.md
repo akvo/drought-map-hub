@@ -68,7 +68,9 @@ In `cdi/config/cdi_project_settings.json` (the pipeline syncs JSON → `.conf`):
 :::{warning}
 CDI **weights are seeded in several places** (the example config,
 `change-cdi-weight.sh`, the Rundeck template, `configure.sh`, and the backend
-template). Change them **together**, or an instance drifts out of sync.
+template). Change them **together**, or an instance drifts out of sync. The
+full procedure — when, why and how — is in
+{ref}`Adjusting the CDI weights <adjusting-cdi-weights>`.
 :::
 
 ## Run the whole chain

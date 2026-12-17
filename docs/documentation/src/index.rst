@@ -46,6 +46,7 @@ and filled next.
    :maxdepth: 1
    :caption: Reference
 
+   reference/adjusting-cdi-weights
    reference/glossary
 
 .. toctree::

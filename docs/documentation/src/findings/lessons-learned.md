@@ -55,6 +55,10 @@ cannot reproduce from 14 years of VIIRS.
   inputs reproduce NDMC well (ESI 0.89, SPI 0.93, SM 0.92), and the combined CDI
   with EVI2 dropped reaches r 0.908 and passes the gates.
 
+For *how* to change the weights (the 5 seed locations, the total-1.0 rule, and
+what a weight of 0 does to the time axis), see
+{ref}`Adjusting the CDI weights <adjusting-cdi-weights>`.
+
 (stale-artifacts)=
 ## Stale artifacts: re-run downstream after any manual re-run
 
