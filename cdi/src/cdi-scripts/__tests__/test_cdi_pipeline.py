@@ -218,14 +218,28 @@ def test_all_inputs_wet_never_exports_zero(project):
     assert np.allclose(cdi, 0.9, atol=1e-3)
 
 
-def test_inputs_are_not_shifted_by_the_evi2_gaps(project):
-    """Every input must contribute the month the raster is labelled with.
+def test_inputs_are_not_shifted_by_the_evi2_gaps(project, monkeypatch):
+    """A weighted input's date gaps must not shift the other inputs.
 
     STEP_0301 used to walk a contiguous index range over each input. Because
     EVI2 has no Jan/Jul/Aug, the common dates are not contiguous, so the
     gap-free inputs drifted earlier and earlier - by the end of the real
     series it was blending 2025-09 ESI/SPI/SM into the CDI labelled 2026-05.
+
+    The instance default now drops EVI2 (weight 0), which removes it from the
+    time axis and hides the drift. Pin a weighted EVI2 here so the
+    non-contiguous common-date path stays under test regardless of the default.
     """
+    weights = {"esi": 0.3, "evi2": 0.3, "spi": 0.4, "sm": 0.0}
+    original_get = ConfigParser.get
+
+    def pinned_weights(self, parameter, option=None):
+        if parameter == "cdi_parameters" and option == "weights":
+            return dict(weights)
+        return original_get(self, parameter, option)
+
+    monkeypatch.setattr(ConfigParser, "get", pinned_weights)
+
     period = months(2020, 1, 36)
     # A value unique to each month for the gap-free inputs; EVI2 is held
     # constant so any drift shows up entirely in the other three.
@@ -238,8 +252,8 @@ def test_inputs_are_not_shifted_by_the_evi2_gaps(project):
 
     project.run()
 
-    evi2_share = 50.0 / 100.0 * project.weights["evi2"]
-    others_share = sum(project.weights[k] for k in ("esi", "spi", "sm"))
+    evi2_share = 50.0 / 100.0 * weights["evi2"]
+    others_share = sum(weights[k] for k in ("esi", "spi", "sm"))
     exported = project.exported_months()
     assert exported, "nothing exported"
     assert all(m not in EVI2_MISSING_MONTHS for _, m in exported), (
