@@ -29,9 +29,19 @@ curl -s -k -u "${ADMIN_USER}:${ADMIN_PASSWORD}" \
     "${GEOSERVER_PUBLIC_LOCATION}/rest/settings.xml"
 
 
+# Co-located docker-compose dev ONLY: seed cdi/config/ from the hub's source
+# files so job.sh has them on disk without hub creds. In a k8s/split deploy
+# (hub and CDI VM on different hosts) this script does not run and there is no
+# shared filesystem — the pipeline pulls both files over the hub config API
+# instead (job.sh pull_config_from_hub, CDP-6 section 4.1 / D-4).
+mkdir -p ./cdi/config
 if [ -f ./app/backend/source/config/cdi_project_settings.json ]; then
-    echo "Copying cdi_project_settings.json to ./cdi/config/ directory..."
+    echo "Copying cdi_project_settings.json to ./cdi/config/ (co-located dev)..."
     cp ./app/backend/source/config/cdi_project_settings.json ./cdi/config/cdi_project_settings.json
+fi
+if [ -f ./app/backend/source/country.topojson ]; then
+    echo "Copying country.topojson to ./cdi/config/ (co-located dev)..."
+    cp ./app/backend/source/country.topojson ./cdi/config/country.topojson
 fi
 
 # Restart backend container in app directory to apply changes

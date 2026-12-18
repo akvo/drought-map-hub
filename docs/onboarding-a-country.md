@@ -99,7 +99,14 @@ at ingestion; CDP-2 OQ-1).
 ## 8. Point the instance at its hub
 
 ```bash
-# cdi/.env — both required for job_04_sync_to_portal.sh to push; unset = skip.
+# cdi/.env — both required. job.sh uses them to PULL the config + topojson
+# from the hub config API at run start (section 4.1, replacing the
+# post-installation.sh cp in a k8s/split deploy) AND for
+# job_04_sync_to_portal.sh to PUSH publications. Unset = pull skipped (config
+# read from disk), push skipped. A non-2xx/empty pull aborts the run.
 DROUGHTMAP_HUB_URL=https://<country>.<hub-domain>
 DROUGHTMAP_HUB_API_KEY=...
 ```
+
+In a co-located docker-compose dev run you can leave these unset: the pipeline
+uses the config files `post-installation.sh` copied into `cdi/config/`.
