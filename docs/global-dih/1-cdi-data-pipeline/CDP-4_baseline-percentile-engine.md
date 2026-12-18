@@ -174,9 +174,9 @@ python cdi/src/cdi-scripts/STEP_0110_compute_inhouse_percentiles.py --rebuild-ba
 
 ## 10. Open Questions
 
-- [ ] **OQ-1**: Gaussian or empirical, and is the method the same for every index? SM and SPI reach exactly 0 and 100 in NDMC's files, which a pure Φ never produces. **— PENDING: NDMC to confirm the percentile method; working default: Gaussian percentiles (D-6), with the empirical mid-rank reported alongside.**
-- [ ] **OQ-2**: What does "rolling" mean in NDMC's 40-year window: refreshed yearly, or every month? **— PENDING: NDMC to confirm the rolling-window meaning; working default: one baseline vintage refreshed yearly (D-3).**
-- [ ] **OQ-3**: Does STEP_0302's pooled re-rank of the CDI still make sense when the inputs are true percentiles? That step is our own, not NDMC's. Decide after CDP-5. **— DEFERRED to after CDP-5: keep the pooled re-rank for now; revisit once validation shows whether true-percentile inputs change the D-class agreement.**
+- [x] **OQ-1**: Gaussian or empirical, and is the method the same for every index? SM and SPI reach exactly 0 and 100 in NDMC's files, which a pure Φ never produces. **— LOCKED 2026-12-18 (no further NDMC support): Gaussian percentiles (D-6), with the empirical mid-rank reported alongside. Final.**
+- [x] **OQ-2**: What does "rolling" mean in NDMC's 40-year window: refreshed yearly, or every month? **— LOCKED 2026-12-18 (no further NDMC support): one baseline vintage refreshed yearly (D-3). Final.**
+- [x] **OQ-3**: Does STEP_0302's pooled re-rank of the CDI still make sense when the inputs are true percentiles? That step is our own, not NDMC's. Decide after CDP-5. **— RESOLVED 2026-12-18 (CDP-5 PASS): keep the pooled re-rank. The validated run ([CDP-5](CDP-5_eswatini-validation.md), combined cell r 0.908, Inkhundla 83.8% same D-class) retains STEP_0302, so true-percentile inputs do not break D-class agreement. Final.**
 
 ---
 

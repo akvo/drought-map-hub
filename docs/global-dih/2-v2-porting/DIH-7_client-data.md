@@ -100,3 +100,4 @@ Both: idempotent upsert on (administration, dataset, period); reject (never crea
 ## 7. References
 
 - [EPIC-1](README.md) section 3, section 4.2, section 4.4, section 5 D-5, section 8, B-2/B-6.
+- The data-availability pattern this app establishes is generalised to the national-overview map layer tabs (a layer is hidden when the client brought no data for it) as principle D-4 in [DIH-2](DIH-2_module-system.md) section 1a.

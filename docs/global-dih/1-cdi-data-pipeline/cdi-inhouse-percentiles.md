@@ -337,13 +337,15 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 
 ## 10. Open Questions
 
+> **Decision — NDMC support ended (LOCKED 2026-12-18).** Beyond the Pacific note (OQ-7), NDMC did not reply to the methodology email (OQ-1; sent 2026-10-06, follow-up 2026-10-12). We stop waiting on NDMC: every OQ that was *"PENDING: NDMC to confirm"* is now **locked to its working default as the final decision** — ESI formula ([CDP-3](CDP-3_index-derivation.md) OQ-1), EVI2 14-yr history ([CDP-3](CDP-3_index-derivation.md) OQ-3), Gaussian percentiles ([CDP-4](CDP-4_baseline-percentile-engine.md) OQ-1), yearly-refreshed vintage ([CDP-4](CDP-4_baseline-percentile-engine.md) OQ-2), ERA5-Land ([CDP-1](CDP-1_raw-data-fetch.md) OQ-1). All are validated end-to-end by the [CDP-5](CDP-5_eswatini-validation.md) PASS; NDMC confirmation is no longer a prerequisite.
+
 - [x] **OQ-1 (D-1)**: Who sends the validation email to NDMC (contacts held privately) after the spike? The relationship runs through the Akvo leads. The email attaches the section 9 comparison report and asks:
   1. Does our method match yours? In particular: the ERA5 ESI formula and variables; Gaussian vs empirical percentiles; the baseline years.
   2. How do you reach 40 years for EVI2 (the "modelled backups")? The Jan/Jul/Aug gap is closed since 11 Aug 2026.
   3. Do you see any concern with the differences shown in the report?
 
   **— RESOLVED 2026-10-12: Iwan owns and sends this correspondence directly. The methodology email (2026-10-06) and follow-up (2026-10-12) are already sent; no reply yet.**
-- [ ] **OQ-7 (D-7)**: Pacific.
+- [x] **OQ-7 (D-7)**: Pacific.
   - Is a satellite drought classification fit for purpose in small island states? Ask NDMC (added to the method email) and the national met services (Fiji Met Service; the RMI Weather Service Office).
   - For the Marshall Islands, would partners accept a rainfall-only product?
   - Do station gauges exist that could feed SPI directly?
@@ -352,7 +354,7 @@ The D-class thresholds and the per-admin aggregation stay in the hub, unchanged.
 
   > The short answer is there are real challenges to doing a CDI given the limited data inputs and size of the smaller islands, which takes most of the remotely sensed inputs out of play. Some of the bigger island will have a few pixels depending on the input resolution. Globally, we have typically operated at around 4km. What we have done is produces indicators at viable station data and tried to validate with first order or mesonet stations if they have them.
 
-  Reading: this confirms D-7. On small islands most remotely-sensed inputs are not viable (resolution ~4 km vs. sub-km islets); only larger islands get a few pixels. NDMC's own workaround is station-derived indicators validated against first-order/mesonet stations. So for atolls we publish a station/SPI-based rainfall drought index, not a satellite "combined" index. **Still pending:** Fiji Met Service / RMI Weather Service on station availability and whether partners accept a station/rainfall-only product.
+  Reading: this confirms D-7. On small islands most remotely-sensed inputs are not viable (resolution ~4 km vs. sub-km islets); only larger islands get a few pixels. NDMC's own workaround is station-derived indicators validated against first-order/mesonet stations. So for atolls we publish a station/SPI-based rainfall drought index, not a satellite "combined" index. **— RESOLVED 2026-12-18:** trialled on **Fiji** with an **SPI-only weight adjustment** (all non-SPI inputs set to 0 → a rainfall-only drought index), per the weights runbook ([adjusting-cdi-weights](../../../documentation/src/reference/adjusting-cdi-weights.md), "When a weight is set to 0", case 2: an atoll CDI may be SPI-only). This confirms the D-7 Pacific path — atoll states publish an SPI/rainfall-only product via **weight config, no code change**; RMI and other atolls follow the same config. Fiji/RMI Met Service station validation can refine it but is not a blocker.
 - [x] **OQ-1b**: How long is the ESI timebox before the ESI question goes to NDMC early? Proposed: 3 working days. **— N/A 2026-10-12: superseded; the ESI method question is already in the methodology email, which goes first (D-1), so there is no separate timebox.**
 - [x] **OQ-2 (D-2)**: ~~Confirm the 40-year baseline with EVI2 as the 14-year exception~~. Confirmed on 2026-09-30; this replaces the earlier "from 2012" decision.
 - [x] **OQ-3**: What D-class agreement makes the spike a pass? Proposed: ≥ 80% of admin units in the same class, and none more than one class apart. **— RESOLVED 2026-10-12: adopt the proposed threshold as the working pass criterion; TWG/NDRMA confirm (= CDP-5 OQ-1).**

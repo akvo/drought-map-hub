@@ -147,3 +147,4 @@ Success criterion to loop on: a freshly-set-up fake instance exposes the chosen 
 - Backend: `app/backend/api/v1/v1_setup/{models.py,serializers.py,views.py,urls.py}`
 - Config channel: `src/middleware.js` (appConfig cookie + X-Setup-Secret), `src/lib/app.js` (`getAppConfig`)
 - Setup gate: `app/backend/utils/custom_middleware.py` (`SetupMiddleware`), `SETUP_SECRET_KEY`
+- **Not a wizard concern:** an earlier note here proposed a zone/region GeoJSON upload for the agro-ecological-zone / region map layers. Code review ([DIH-2](DIH-2_module-system.md) section 1a, D-5) found those are driven by `Administration.region`/`.zone` + static `source/*.topojson`, **not** a setup upload — so the wizard needs no change for them.

@@ -41,7 +41,7 @@ Goal:
 
 ### User Acceptance Criteria
 - [ ] One command produces a report (Markdown + PNG maps) comparing in-house and NDMC for Eswatini, 2012-01 → latest month.
-- [ ] The report states a clear **PASS / FAIL** against the agreed threshold (OQ-1).
+- [x] The report states a clear **PASS / FAIL** against the self-set threshold (D-4; NDMC ended, so the bar is set in-house, not confirmed with NDMC).
 - [ ] The report is attached to the NDMC email (section 4.3) along with our method summary.
 
 ### Technical Acceptance Criteria
@@ -109,7 +109,7 @@ python cdi/src/cdi-scripts/compare_ndmc.py --region Eswatini --from 2012-01 --to
 ./cdi/src/cdi-scripts/compare.sh --region Eswatini
 ```
 
-### 4.2 Pass criteria (proposed; to confirm in OQ-1)
+### 4.2 Pass criteria (self-set — D-4; NDMC ended, no external confirmation)
 
 | Level | Metric | Pass |
 |---|---|---|
