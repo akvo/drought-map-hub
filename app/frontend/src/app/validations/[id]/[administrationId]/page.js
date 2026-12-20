@@ -340,7 +340,7 @@ const ValidationDecisionPage = () => {
   return (
     <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-3 bg-brandTint px-4 sm:px-8 md:px-12 xl:px-20">
       <Can I="read" a="Publication">
-        <div className="mx-auto w-full max-w-[1280px] pt-10">
+        <div className="mx-auto w-full max-w-[1504px] pt-10">
           {/* Breadcrumb + navigation */}
           <div className="flex items-center justify-between py-3 border border-cardBorder border-b-0 bg-white px-6">
             <div className="flex items-center gap-2 text-sm">
@@ -386,8 +386,7 @@ const ValidationDecisionPage = () => {
                   <div className="text-sm text-[#606060]">
                     Consensus:{" "}
                     <span className="font-bold text-[#333333]">
-                      {decision?.consensus === null ||
-                      decision?.consensus === undefined
+                      {decision?.consensus == null
                         ? "—"
                         : `${decision.consensus}%`}
                     </span>
@@ -595,7 +594,7 @@ const ValidationDecisionPage = () => {
         </div>
       </Can>
 
-      <div className="mx-auto w-full max-w-[1280px] py-6">
+      <div className="mx-auto w-full max-w-[1504px] py-6">
         <FeedbackSection />
       </div>
     </div>

@@ -89,7 +89,7 @@ const BriefComponentPanel = () => {
               placeholder={`Select ${adminLabel.one.toLowerCase()}`}
               optionFilterProp="label"
               loading={!adminsLoaded}
-              value={adminsLoaded ? draft.administration : undefined}
+              value={adminsLoaded ? draft.administration : void 0}
               onChange={(id) =>
                 setDraft((prev) => ({ ...prev, administration: id ?? null }))
               }

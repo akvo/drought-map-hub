@@ -415,7 +415,7 @@ const Step2Page = () => {
               title={
                 isCrossing
                   ? "This area crosses the antimeridian — pan the map to inspect it and edit the bounds in the fields below."
-                  : undefined
+                  : void 0
               }
             >
               {isEditingBounds ? "Stop Editing" : "Edit Bounds"}

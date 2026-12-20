@@ -15,7 +15,7 @@ import FeatureInfoCard from "@/components/Map/FeatureInfoCard";
 const NO_DATA = DROUGHT_CATEGORY_VALUE.none;
 
 const findCategory = (values, feature) => {
-  if (!values || !Array.isArray(values)) return undefined;
+  if (!values || !Array.isArray(values)) return;
   const adminId = feature?.properties?.administration_id;
   const match = values.find(
     (d) => String(d?.administration_id) === String(adminId),
@@ -25,7 +25,7 @@ const findCategory = (values, feature) => {
 
 const categoryKey = (values, feature) => {
   const cat = findCategory(values, feature);
-  return DROUGHT_CATEGORY_COLOR[cat] === undefined ? NO_DATA : cat;
+  return DROUGHT_CATEGORY_COLOR[cat] == null ? NO_DATA : cat;
 };
 
 const layerKeyOf = (values, visible, selectedId) =>

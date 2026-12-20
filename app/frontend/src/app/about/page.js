@@ -1,5 +1,5 @@
 import { auth, getAppConfig } from "@/lib";
-import { FeedbackSection, LogoSection, PublicShell } from "@/components";
+import { FeedbackSection, PublicShell } from "@/components";
 import {
   ADMIN_LABEL_DEFAULT,
   APP_SETTINGS,
@@ -234,7 +234,6 @@ const AboutPage = async () => {
           </div>
         </div>
       </div>
-      <LogoSection />
       <FeedbackSection />
     </PublicShell>
   );

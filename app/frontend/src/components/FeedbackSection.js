@@ -27,7 +27,12 @@ const FeedbackSection = () => {
         </p>
       </div>
       <Link href="/feedback" className="relative shrink-0">
-        <Button>Get in touch</Button>
+        {/* Solid white on the teal bar: a default/ghost button reads as
+            low-contrast white-on-teal (issue 3). White bg + primary text are
+            the same tokens the navbar uses for legible contrast. */}
+        <Button className="!bg-primary-foreground !text-primary !border-primary-foreground font-semibold hover:!opacity-90">
+          Get in touch
+        </Button>
       </Link>
     </div>
   );

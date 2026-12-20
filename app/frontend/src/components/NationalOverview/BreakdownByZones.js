@@ -12,18 +12,35 @@ const GROUPING_OPTIONS = [
   { value: "regions", label: "Regions" },
 ];
 
+const hasZoneData = (d) => (d?.zones?.data?.length || 0) > 0;
+
 const BreakdownByZones = ({ regionsData, climaticData }) => {
   const [grouping, setGrouping] = useState("climatic");
   const { printMode } = usePrintContext() ?? {};
   const adminLabel = useAdminLabel();
 
-  const isClimatic = grouping === "climatic";
+  // Offer a grouping only when it has data, and hide the whole section when
+  // neither does — never an empty piechart grid (DIH-2 D-4). Hooks run first
+  // so the early return stays below them.
+  const available = GROUPING_OPTIONS.filter((o) =>
+    o.value === "climatic"
+      ? hasZoneData(climaticData)
+      : hasZoneData(regionsData),
+  );
+  if (available.length === 0) {
+    return null;
+  }
+
+  const activeGrouping = available.some((o) => o.value === grouping)
+    ? grouping
+    : available[0].value;
+  const isClimatic = activeGrouping === "climatic";
   const currentData = isClimatic ? climaticData : regionsData;
   const zones = currentData?.zones || { data: [] };
   const trends = currentData?.trends || { data: [] };
   const breakdowns = currentData?.breakdowns || { data: [] };
 
-  const otherOption = GROUPING_OPTIONS.find((o) => o.value !== grouping);
+  const otherOption = GROUPING_OPTIONS.find((o) => o.value !== activeGrouping);
   const otherData = isClimatic ? regionsData : climaticData;
 
   return (
@@ -34,8 +51,8 @@ const BreakdownByZones = ({ regionsData, climaticData }) => {
             Breakdown by zones
           </h2>
           <TabButtons
-            options={GROUPING_OPTIONS}
-            value={grouping}
+            options={available}
+            value={activeGrouping}
             onChange={setGrouping}
           />
         </div>
@@ -67,7 +84,7 @@ const BreakdownByZones = ({ regionsData, climaticData }) => {
         </div>
       </div>
 
-      {printMode && (
+      {printMode && available.length > 1 && (
         <div className="overview-print-only" aria-hidden>
           <div className="border border-neutral-200 bg-white">
             <div className="flex items-center justify-between p-4 border-b border-neutral-200">

@@ -61,12 +61,14 @@ class MapLayerContractTests(TestCase):
 
     # --- inventory ---------------------------------------------------------
 
-    def test_map_data_lists_esi_not_temperature(self):
-        """The tab shows a percentile rank, so it cannot read 'Temperature'."""
+    def test_map_data_never_lists_temperature_or_esi(self):
+        """'temperature' was renamed to 'esi', then dropped from the inventory
+        (OQ-E): the generic hub has no per-indicator ESI raster, so the tab is
+        unconditionally empty and is never offered."""
         response = self.client.get("/api/v1/insights/map-data")
         keys = [layer["key"] for layer in response.json()["layers"]]
-        self.assertIn("esi", keys)
         self.assertNotIn("temperature", keys)
+        self.assertNotIn("esi", keys)
 
     def test_month_varying_flag_matches_the_data(self):
         """Regions and Agro-eco paint the D-class, so they DO vary by month.
@@ -78,7 +80,7 @@ class MapLayerContractTests(TestCase):
         }
         self.assertEqual(
             varying,
-            {"drought-class", "precipitation", "esi", "regions", "agro-eco"},
+            {"drought-class", "precipitation", "regions", "agro-eco"},
         )
 
     def test_every_month_varying_layer_actually_honours_the_month(self):
@@ -88,7 +90,8 @@ class MapLayerContractTests(TestCase):
         silently pins the map to the latest publication while the date
         selector appears to work — which is exactly what happened once.
         """
-        for key in sorted(BUILDABLE):
+        inventory_keys = {layer["key"] for layer in LAYERS}
+        for key in sorted(BUILDABLE & inventory_keys):
             varying = next(
                 layer["monthVarying"] for layer in LAYERS
                 if layer["key"] == key
@@ -103,9 +106,12 @@ class MapLayerContractTests(TestCase):
                 )
 
     def test_every_buildable_key_is_in_the_inventory(self):
-        """A builder with no tab, or a tab with no builder, is a dead end."""
+        """A builder with no tab, or a tab with no builder, is a dead end —
+        except `esi`, deliberately buildable-but-hidden in the generic hub
+        (OQ-E): its builder/BUILDABLE entry stay so a per-indicator-ESI port is
+        a one-line re-add, but it is not offered as a tab."""
         inventory = {layer["key"] for layer in LAYERS}
-        self.assertTrue(BUILDABLE.issubset(inventory))
+        self.assertEqual(BUILDABLE - inventory, {"esi"})
         self.assertEqual(inventory - BUILDABLE, {"drought-class"})
 
     def test_unknown_layer_is_404(self):

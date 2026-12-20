@@ -2,6 +2,18 @@
 
 # Processing mode: "recent" (last 2 years, for post-refactor validation) or
 # "all" (full 2012-present history, for VM production deployment).
+# --refresh (anywhere in the args) pulls the hub config at run start; without
+# it the run uses the config already on disk. Strip the flag out first so it
+# never shifts MODE or the rebuild-baseline <year> positional.
+REFRESH=false
+_args=()
+for _a in "$@"; do
+    case "$_a" in
+        --refresh) REFRESH=true ;;
+        *) _args+=("$_a") ;;
+    esac
+done
+set -- "${_args[@]}"
 MODE=${1:-recent}
 
 # Get the root directory of the project
@@ -22,7 +34,9 @@ mkdir -p ../../logs ../../input_data ../../output_data
 
 # Config delivery over HTTP (CDP-6 D-4). In a split deploy (k8s hub + separate
 # CDI VM) there is no shared filesystem for post-installation.sh to cp across,
-# so pull the two per-country files the hub owns (section 4.1) at run start.
+# so the hub owns the two per-country files (section 4.1) and we pull them on
+# demand (--refresh). The config rarely changes, so a normal run reuses the
+# on-disk copy; pass --refresh after a setup/config change to re-pull.
 # Unset creds => use whatever is already on disk (co-located dev / offline
 # rerun). A non-2xx or empty body aborts the run rather than computing on a
 # stale config.
@@ -62,7 +76,11 @@ pull_config_from_hub() {
         echo "Pulled $endpoint -> $dest"
     done
 }
-pull_config_from_hub
+if [ "$REFRESH" = true ]; then
+    pull_config_from_hub
+else
+    echo "Config refresh skipped (pass --refresh to pull config from hub)."
+fi
 
 # Host runs (Rundeck + venv) don't get the docker bind-mount that maps
 # config/cdi_project_settings.json onto the scripts' .conf, so region/bounds/

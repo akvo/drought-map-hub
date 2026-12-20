@@ -15,7 +15,7 @@ const useWeatherNormals = (administrationId) => {
 
   useEffect(() => {
     if (!administrationId) {
-      return undefined;
+      return;
     }
     let cancelled = false;
     const load = async () => {

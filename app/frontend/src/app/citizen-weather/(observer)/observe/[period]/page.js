@@ -217,7 +217,7 @@ const PeriodFormPage = () => {
     <div className="w-full h-auto">
       {/* Header */}
       <div className="px-4 sm:px-8 md:px-12 xl:px-20 pt-4 pb-0">
-        <div className="mx-auto w-full max-w-[1280px]">
+        <div className="mx-auto w-full max-w-[1504px]">
           <CWHeader
             subtitle={`Your station \u00B7 ${stationLabel} \u00B7 ${stationGroup} region`}
             userName={null}
@@ -232,7 +232,7 @@ const PeriodFormPage = () => {
           aria-hidden
           className="absolute inset-0 bg-dhi-pattern bg-cover bg-center bg-no-repeat opacity-30 pointer-events-none"
         />
-        <div className="relative mx-auto w-full max-w-[1280px]">
+        <div className="relative mx-auto w-full max-w-[1504px]">
           <div className="flex items-center gap-2 mb-3">
             <span className="rounded border border-[#d2d2d2] px-2.5 py-1 text-sm text-[#333333] font-semibold inline-flex items-center gap-1.5">
               <CalendarOutlined /> {periodLabel}
@@ -266,7 +266,7 @@ const PeriodFormPage = () => {
           aria-hidden
           className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
         />
-        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px]">
+        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px]">
           {/* Field cards */}
           <section className="border border-[#eaecf0] bg-white mb-4">
             <div className="border-b border-[#eaecf0] px-4 py-4 sm:px-6">

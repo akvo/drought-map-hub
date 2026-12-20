@@ -6,8 +6,10 @@ The generic hub ships a core always-on set of apps; optional apps
 but are switched on/off per deployment via ``DIH_MODULES`` (parsed in settings).
 
 ``settings.DIH_MODULES`` is either:
-- ``None``  -> var unset, every module enabled (today's behaviour), or
-- a list of enabled module names (empty list = everything off).
+- ``None``  -> every module enabled (test runner, or explicit override), or
+- a list of enabled module names (empty list = everything off). At runtime an
+  unset env now resolves to the core set (optional apps off), NOT ``None`` --
+  the resolution lives in ``drought_map_hub.settings`` (CORE_MODULES).
 
 This is the whole switch. A call site gates itself with a local import (D-3):
 

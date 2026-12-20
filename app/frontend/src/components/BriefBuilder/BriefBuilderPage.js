@@ -82,7 +82,7 @@ const BriefBuilderPage = () => {
 
   return (
     <div className="relative left-1/2 -mt-3 w-screen -translate-x-1/2 bg-brandTint py-8">
-      <div className="mx-auto w-full max-w-[1280px] px-4">
+      <div className="mx-auto w-full max-w-[1504px] px-4">
         <div className="-mb-px flex h-[76px] items-center gap-4 border border-cardBorder bg-white p-4 print:hidden">
           <nav className="flex flex-1 items-center gap-2 text-sm">
             <Link

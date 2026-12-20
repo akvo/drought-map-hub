@@ -49,7 +49,7 @@ const AddStationPage = () => {
     } finally {
       setLoadingAdministrations(false);
     }
-  }, []);
+  }, [adminLabel.one]);
 
   useEffect(() => {
     fetchAdministrations();
@@ -129,7 +129,7 @@ const AddStationPage = () => {
             aria-hidden
             className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
           />
-          <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px]">
+          <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px]">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
               {/* Section 1: Station details */}
               <section className="border border-cardBorder bg-white">
@@ -167,7 +167,7 @@ const AddStationPage = () => {
                         showSearch
                         style={{ width: "100%" }}
                         placeholder={`Select the ${adminLabel.one}`}
-                        value={administrationId || undefined}
+                        value={administrationId || void 0}
                         onChange={setAdministrationId}
                         options={administrationSelectOptions}
                         optionFilterProp="label"

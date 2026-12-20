@@ -58,9 +58,7 @@ const buildTimeline = (months, history, sensors) => {
   const expected = fields.length ? fields : ALL_FIELDS;
   return months.map((d) => {
     const row = rows.get(periodKey(d));
-    const reported = row
-      ? expected.filter((f) => row[f] !== null && row[f] !== undefined).length
-      : 0;
+    const reported = row ? expected.filter((f) => row[f] != null).length : 0;
     return {
       month: d.toLocaleString("en-GB", { month: "short" }),
       status: !reported
@@ -282,7 +280,7 @@ const StationDetailPage = () => {
             aria-hidden
             className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
           />
-          <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px]">
+          <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px]">
             {/* Detail cards */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
               {/* Station card */}
@@ -388,10 +386,8 @@ const StationDetailPage = () => {
                           style={{
                             background: color.bg,
                             color: color.text,
-                            outline: isCurrent
-                              ? "2px solid #333333"
-                              : undefined,
-                            outlineOffset: isCurrent ? 2 : undefined,
+                            outline: isCurrent ? "2px solid #333333" : void 0,
+                            outlineOffset: isCurrent ? 2 : void 0,
                           }}
                         >
                           {t.month}

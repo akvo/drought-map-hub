@@ -596,7 +596,7 @@ const IndividualReview = ({
 
   return (
     <div className="relative left-1/2 w-screen -translate-x-1/2 -mt-3 bg-brandTint px-4 sm:px-8 md:px-12 xl:px-20">
-      <div className="mx-auto w-full max-w-[1280px] pt-10">
+      <div className="mx-auto w-full max-w-[1504px] pt-10">
         {/* Breadcrumb + nav */}
         <div className="flex items-center justify-between py-3 border border-cardBorder border-b-0 bg-white px-6">
           <div className="flex items-center gap-2 text-sm">
@@ -793,7 +793,7 @@ const IndividualReview = ({
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[1280px] py-6">
+      <div className="mx-auto w-full max-w-[1504px] py-6">
         <FeedbackSection />
       </div>
     </div>

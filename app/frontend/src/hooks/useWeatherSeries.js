@@ -18,7 +18,7 @@ const useWeatherSeries = (administrationId, { from, to } = {}) => {
   useEffect(() => {
     if (!administrationId) {
       setLoading(false);
-      return undefined;
+      return;
     }
     // Without this, a range change mid-flight lets the slower response
     // overwrite the newer one.

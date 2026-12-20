@@ -33,6 +33,10 @@ const Step1Page = () => {
   const [geoPropIsLoaded, setGeoPropIsLoaded] = useState(false);
   const [db, setDB] = useState(null);
   const [admNameSelection, setAdmNameSelection] = useState(null);
+  // Optional: which GeoJSON property maps to Administration.region /.zone
+  // (zone = agrological/climatic zone). Nullable, so no required rule.
+  const [regionSelection, setRegionSelection] = useState(null);
+  const [zoneSelection, setZoneSelection] = useState(null);
   const [mapCenter, setMapCenter] = useState(null);
   const [form] = useForm();
   const router = useRouter();
@@ -88,20 +92,27 @@ const Step1Page = () => {
           if (values.host_index === index) {
             formData.append(`organizations[${index}][is_host]`, "true");
           }
-          // Handle logo file
-          if (org.logo && org.logo.fileList) {
-            const logoFile = org.logo.fileList[0];
-            if (logoFile?.originFileObj) {
-              formData.append(
-                `organizations[${index}][logo]`,
-                logoFile.originFileObj,
-              );
-            }
+          // Handle logo file. The Form.Item uses valuePropName="fileList", so
+          // org.logo is the fileList ARRAY (like geojson_file above) — read
+          // [0] directly. Reading org.logo.fileList was always undefined, so
+          // the logo was silently never sent (saved as null).
+          const logoFile = org.logo?.[0];
+          if (logoFile?.originFileObj) {
+            formData.append(
+              `organizations[${index}][logo]`,
+              logoFile.originFileObj,
+            );
           }
         });
       }
       if (admNameSelection) {
         formData.append("map_name_key", admNameSelection);
+      }
+      if (regionSelection) {
+        formData.append("region_key", regionSelection);
+      }
+      if (zoneSelection) {
+        formData.append("zone_key", zoneSelection);
       }
       if (mapCenter) {
         formData.append("map_center", JSON.stringify(mapCenter));
@@ -234,10 +245,36 @@ const Step1Page = () => {
           return acc;
         }, {}),
       },
+      {
+        key: "region",
+        property: "Which is Region? (optional)",
+        ...geoProperties.reduce((acc, prop, index) => {
+          acc[`field_${index}`] = (
+            <Radio
+              checked={regionSelection === prop.name}
+              onChange={() => setRegionSelection(prop.name)}
+            />
+          );
+          return acc;
+        }, {}),
+      },
+      {
+        key: "zone",
+        property: "Which is Agrological Zone? (optional)",
+        ...geoProperties.reduce((acc, prop, index) => {
+          acc[`field_${index}`] = (
+            <Radio
+              checked={zoneSelection === prop.name}
+              onChange={() => setZoneSelection(prop.name)}
+            />
+          );
+          return acc;
+        }, {}),
+      },
     ];
 
     return transposedData;
-  }, [geoProperties, admNameSelection]);
+  }, [geoProperties, admNameSelection, regionSelection, zoneSelection]);
 
   const getTransposedTableColumns = useCallback(() => {
     if (!geoProperties || geoProperties.length === 0) return [];
@@ -436,6 +473,8 @@ const Step1Page = () => {
                         setGeoPropIsLoaded(false); // Reset to re-extract properties
                         // Reset radio selections when new file is uploaded
                         setAdmNameSelection(null);
+                        setRegionSelection(null);
+                        setZoneSelection(null);
                       }
                       // Set geoData in context
                       appDispatch({
@@ -479,6 +518,17 @@ const Step1Page = () => {
                     <strong>Selected ADM Name:</strong>{" "}
                     {admNameSelection || "None"}
                   </p>
+                  {regionSelection && (
+                    <p>
+                      <strong>Selected Region:</strong> {regionSelection}
+                    </p>
+                  )}
+                  {zoneSelection && (
+                    <p>
+                      <strong>Selected Agrological Zone:</strong>{" "}
+                      {zoneSelection}
+                    </p>
+                  )}
                 </div>
               )}
             </div>

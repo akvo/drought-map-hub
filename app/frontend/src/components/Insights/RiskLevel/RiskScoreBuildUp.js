@@ -72,7 +72,7 @@ const formatRowValue = ({ value, unit, format }) => {
   if (format === "ipc") {
     return IPC_PHASE_LABEL[value] || "N/A";
   }
-  if (value === null || value === undefined) {
+  if (value == null) {
     return "N/A";
   }
   const formatted = value.toLocaleString();
@@ -151,17 +151,14 @@ const RiskScoreBuildUp = ({ riskData }) => {
   );
 
   const exposureValue =
-    exposure.value === null || exposure.value === undefined
-      ? "N/A"
-      : (exposure.value * 100).toFixed(0);
+    exposure.value == null ? "N/A" : (exposure.value * 100).toFixed(0);
 
   const vulnerabilityValue =
-    vulnerability.value === null || vulnerability.value === undefined
+    vulnerability.value == null
       ? "N/A"
       : vulnerability.value.toFixed(2).replace(".", ",");
 
-  const hasScore =
-    risk_score?.value !== null && risk_score?.value !== undefined;
+  const hasScore = risk_score?.value != null;
   const scoreOutOfTen = hasScore ? risk_score.value * 10 : null;
   const pinPercentage = hasScore
     ? Math.min(Math.max(risk_score.value * 100, 0), 100)

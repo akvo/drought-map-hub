@@ -1,5 +1,4 @@
 import { USER_ROLES, THEME_PRESETS, DEFAULT_THEME } from "@/static/config";
-import { Button } from "antd";
 import Link from "next/link";
 
 export const transformReviews = (
@@ -43,64 +42,103 @@ export const transformReviews = (
     ?.filter((a) => {
       return Object.keys(a)
         .filter((a) => !isNaN(a))
-        .filter((k) => a?.[k] !== undefined).length;
+        .filter((k) => typeof a?.[k] !== "undefined").length;
     });
 };
 
-export const getProfileDropdownItems = (user, isPublic = false) => {
-  const menuItems = [
-    {
-      key: 11,
-      label: isPublic ? "Dashboard" : "View Map",
-      url: isPublic
-        ? user?.role === USER_ROLES.admin
-          ? "/publications"
-          : "/reviews"
-        : "/",
+// Authenticated-user dropdown, synced with REF (v2-porting issue #5): a
+// disabled profile header (name + email), then grouped nav/util sections split
+// by dividers. The Logout row is appended by Navbar (it needs client state).
+// Optional-module destinations are gated so a disabled module is absent, not a
+// dead link: Activity Library -> `activity`, Citizen Weather -> `weather`
+// (plus the CitizenScience ability). `moduleOn.<name> ?? true` keeps a caller
+// that does not resolve a flag on today's all-on behaviour.
+export const getProfileDropdownItems = (user, moduleOn = {}) => {
+  const userName = user?.name || "User";
+  const userEmail = user?.email || "";
+  const isAdmin = user?.role === USER_ROLES.admin;
+  const isStaff = [USER_ROLES.admin, USER_ROLES.reviewer].includes(user?.role);
+  const activityOn = moduleOn.activity ?? true;
+  const weatherOn = moduleOn.weather ?? true;
+  const managesCitizenScience = (user?.abilities || []).some(
+    (a) => a?.subject === "CitizenScience",
+  );
+
+  const navItems = [
+    isAdmin && {
+      key: "nav-publications",
+      label: "CDI publications",
+      url: "/publications",
     },
+    weatherOn &&
+      (isAdmin || managesCitizenScience) && {
+        key: "nav-citizen-weather",
+        label: "Citizen Weather",
+        url: "/citizen-weather/admin",
+      },
     {
-      key: 1,
+      key: "nav-reviews",
+      label: isAdmin ? "Drought validation" : "Drought reviews",
+      url: isAdmin ? "/validations" : "/reviews",
+    },
+    activityOn &&
+      isStaff && {
+        key: "nav-activity",
+        label: "Activity Library",
+        url: "/activity-library",
+      },
+  ].filter(Boolean);
+
+  const utilItems = [
+    {
+      key: "util-profile",
       label: "Profile",
       url: "/profile",
     },
-    // Activity Library is open to staff (admin + reviewer). Module gating is
-    // enforced on the route itself (useModule("activity") -> 404).
-    ...([USER_ROLES.admin, USER_ROLES.reviewer].includes(user?.role)
-      ? [
-          {
-            key: 12,
-            label: "Activity Library",
-            url: "/activity-library",
-          },
-        ]
-      : []),
-  ];
-  const menuByRoles =
-    user?.role === USER_ROLES.admin
-      ? [
-          ...menuItems,
-          {
-            key: 2,
-            label: "User Management",
-            url: "/admin/v1_users/systemuser/",
-          },
-          {
-            key: 3,
-            label: "Settings",
-            url: "/settings",
-          },
-        ]
-      : menuItems;
-  return menuByRoles.map(({ key, label, url }) => ({
+    isAdmin && {
+      key: "util-users",
+      label: "User Management",
+      url: "/admin/v1_users/systemuser/",
+    },
+    isAdmin && {
+      key: "util-settings",
+      label: "Settings",
+      url: "/settings",
+    },
+    {
+      key: "util-support",
+      label: "Support",
+      url: "/feedback",
+    },
+  ].filter(Boolean);
+
+  const linkItem = ({ key, label, url }) => ({
     key,
     label: (
       <Link href={url}>
-        <Button type="link" className="dropdown-item">
-          {label}
-        </Button>
+        <span className="dropdown-item-label">{label}</span>
       </Link>
     ),
-  }));
+  });
+
+  return [
+    {
+      key: "profile-header",
+      label: (
+        <div className="px-1 py-1">
+          <div className="text-sm font-semibold text-[#333333]">{userName}</div>
+          <div className="text-xs text-[#606060]">{userEmail}</div>
+        </div>
+      ),
+      disabled: true,
+      className: "profile-dropdown-header",
+    },
+    { type: "divider" },
+    ...navItems.map(linkItem),
+    { type: "divider" },
+    ...utilItems.map(linkItem),
+    { type: "divider" },
+  ];
 };
 
 // DIH-9: resolve a stored theme name to its full colour set, falling back to

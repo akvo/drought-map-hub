@@ -84,6 +84,10 @@ docker exec cdi bash /app/src/background-jobs/job.sh all      # full history
 docker exec cdi bash /app/src/background-jobs/job.sh recent   # last ~1 year
 ```
 
+Add `--refresh` (anywhere in the args) to re-pull the hub config before the run,
+e.g. `job.sh all --refresh`. Without it the run uses the config already on disk
+— see [section 8](#8-point-the-instance-at-its-hub).
+
 `job.sh` runs fetch → regrid (CDP-2) → derive (CDP-3) → percentiles
 (STEP_0110/CDP-4) → weighted sum (0301) → pooled rank (0302) → export (0303) →
 GeoNode upload → hub sync. Only `output_data/` is rebuilt each run; the
@@ -100,13 +104,20 @@ at ingestion; CDP-2 OQ-1).
 
 ```bash
 # cdi/.env — both required. job.sh uses them to PULL the config + topojson
-# from the hub config API at run start (section 4.1, replacing the
-# post-installation.sh cp in a k8s/split deploy) AND for
+# from the hub config API on demand (`job.sh --refresh`, section 4.1, replacing
+# the post-installation.sh cp in a k8s/split deploy) AND for
 # job_04_sync_to_portal.sh to PUSH publications. Unset = pull skipped (config
 # read from disk), push skipped. A non-2xx/empty pull aborts the run.
 DROUGHTMAP_HUB_URL=https://<country>.<hub-domain>
 DROUGHTMAP_HUB_API_KEY=...
 ```
+
+The config rarely changes, so the pull is **on demand**, not every run: pass
+`--refresh` once on first setup and again after any config/bounds/weights/theme
+change in the hub wizard. Schedule the normal monthly Rundeck run **without**
+`--refresh` so it reuses the on-disk config and never re-pulls needlessly. The
+JSON→`.conf` sync still runs each time but only rewrites when the file actually
+changed.
 
 In a co-located docker-compose dev run you can leave these unset: the pipeline
 uses the config files `post-installation.sh` copied into `cdi/config/`.

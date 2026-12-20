@@ -48,3 +48,22 @@ class AdministrationsSeederCommandTestCase(TestCase):
             Administration.objects.filter(pk=1).count(), 1
         )
         self.assertEqual(Administration.objects.get(pk=1).name, "New")
+
+    def test_region_and_zone_set_from_topojson_or_none_when_absent(self):
+        # Mapped by the setup wizard -> copied onto the feature properties;
+        # unmapped -> key absent -> column stays None.
+        self._seed([
+            {
+                "administration_id": 1,
+                "name": "Majuro",
+                "region": "Ratak Chain",
+                "zone": "Atoll - wet",
+            },
+            {"administration_id": 2, "name": "Jaluit"},
+        ])
+        mapped = Administration.objects.get(pk=1)
+        self.assertEqual(mapped.region, "Ratak Chain")
+        self.assertEqual(mapped.zone, "Atoll - wet")
+        unmapped = Administration.objects.get(pk=2)
+        self.assertIsNone(unmapped.region)
+        self.assertIsNone(unmapped.zone)

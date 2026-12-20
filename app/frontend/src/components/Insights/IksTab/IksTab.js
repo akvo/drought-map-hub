@@ -189,7 +189,7 @@ const IksTab = ({
   }
 
   const consistency = stats.reporting_consistency_percentage;
-  const isLocked = consistency === null || consistency === undefined;
+  const isLocked = consistency == null;
   const reportedMonthsCount = isLocked
     ? 0
     : Math.round((consistency / 100) * 12);

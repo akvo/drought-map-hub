@@ -5,7 +5,7 @@
 **Task ID**: DIH-2a (execution plan for [DIH-2](DIH-2_module-system.md) section 1a; findings from [`issues/`](issues/))
 **Author**: Iwan Firmawan (with Claude)
 **Date**: 2026-12-18
-**Status**: Plan — not started
+**Status**: Phases 0.1 / 1 / 2 implemented 2026-12-18 (backend + frontend, with tests). Phase 0.2 (feedback button) coded, pending a visual check. Phase 0.3 (dashboard alignment) **not done** — needs the running app to diagnose the actual overflow, not a blind edit. Phases 3 (provision data) and 4 (branding) remain onboarding/DIH-4 work.
 **Owns-through**: [DIH-3](DIH-3_module-flags-frontend.md) (frontend gating), [DIH-7](DIH-7_client-data.md) (data-availability), [DIH-4](DIH-4_country-pack.md)/[MT-7](../3-multi-tenancy/MT-7_per-tenant-branding-config.md) (branding/provisioning)
 
 > Plan only. No code is written by this document. CDP-6's hub config API is a **separate** workflow (see "Out of scope").
@@ -41,6 +41,8 @@ Make every optional surface obey **visibility = module-enabled ∧ data-availabl
 
 ### Phase 0 — Quick wins (independent, low risk) — issues 5, 3, 4
 
+> **Status**: 0.1 ✅ done (gated in `helper.js` via a `moduleOn` arg, passed from `Navbar.js` + `DashboardLayout.js`; jest covers on/off/default). 0.2 ✅ coded (solid white-on-teal button) — **needs a visual check**. 0.3 ⏳ **not done** — `container.center` is already true, so the overflow needs the running app to diagnose; not blind-edited.
+
 | # | Task | Files | Verify |
 |---|---|---|---|
 | 0.1 | Gate "Activity Library" in the authed profile menu. Tag the item `module:"activity"` and filter it where the activity flag is already resolved — mirror `Navbar.js:43-45`. The helper is not a hook, so filter in `Navbar.js` after building items, or pass the flag into the helper. Drop the "route-only gating" comment. | `frontend/src/lib/helper.js` (`getProfileDropdownItems`, 66-77), `frontend/src/components/Navbar.js` | jest: `activity` off → no "Activity Library" item (absent, not a 404 link) |
@@ -48,6 +50,8 @@ Make every optional surface obey **visibility = module-enabled ∧ data-availabl
 | 0.3 | Dashboard container alignment (content escapes the max-width container). | dashboard layout container (publications dashboard page/layout) | visual at the dashboard route |
 
 ### Phase 1 — Data-driven map layer tabs (the headline fix) — issue 2, [DIH-2](DIH-2_module-system.md) D-4
+
+> **Status**: ✅ done. `map_layers.has_data(key)` + `visible_layers()` (module ∧ data); `services.py` returns `visible_layers()`; `esi` dropped from `LAYERS` (builder/BUILDABLE kept). Tests: `test_visible_layers.py` (core-only, population-appears, esi-never, precipitation↔weather) + aligned `test_map_layers.py`.
 
 | # | Task | Files | Verify |
 |---|---|---|---|
@@ -59,6 +63,8 @@ Make every optional surface obey **visibility = module-enabled ∧ data-availabl
 > Whether `precipitation` should *also* hide when the `weather` module is off (not just when CHIRPS data is missing) is **OQ-B** — defer to the DIH-10 weather port.
 
 ### Phase 2 — Data-driven breakdown groupings (frontend) — issue 1
+
+> **Status**: ✅ done. `BreakdownByZones` filters `GROUPING_OPTIONS` to groupings with `zones.data`, picks an available default, and returns `null` when both are empty (print block gated on >1). Jest: section absent when both empty.
 
 | # | Task | Files | Verify |
 |---|---|---|---|

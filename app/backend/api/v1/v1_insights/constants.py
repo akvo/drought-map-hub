@@ -48,11 +48,9 @@ YEAR_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 LAYERS = [
     {"key": "drought-class", "label": "Drought class", "monthVarying": True},
     {"key": "precipitation", "label": "Precipitation", "monthVarying": True},
-    {
-        "key": "esi",
-        "label": "Evaporative Stress Index",
-        "monthVarying": True,
-    },
+    # `esi` is intentionally absent: build_esi is unconditionally empty in the
+    # generic hub (no per-indicator ESI raster). Re-add on a per-indicator-ESI
+    # port; build_esi + BUILDABLE keep the key so that port is a one-line add.
     {"key": "land-use", "label": "Land use", "monthVarying": False},
     {"key": "population", "label": "Population map", "monthVarying": False},
     {"key": "regions", "label": "Regions", "monthVarying": True},

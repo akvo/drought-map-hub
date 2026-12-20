@@ -8,6 +8,7 @@ import TabButtons from "@/components/TabButtons";
 import MetricCard from "./MetricCard";
 import { api } from "@/lib";
 import { useAdminLabel } from "@/lib/useAdminLabel";
+import { useModule } from "@/lib/useModule";
 import { usePrintContext } from "@/context/PrintContextProvider";
 
 const OverviewMap = dynamic(() => import("./OverviewMap"), { ssr: false });
@@ -76,7 +77,7 @@ const DroughtMapSection = ({
   useEffect(() => {
     if (currentID === mapId && !selectedAdminId) {
       setMetricsState(metrics);
-      return undefined;
+      return;
     }
     let active = true;
     const params = new URLSearchParams();
@@ -247,6 +248,14 @@ const DroughtMapSection = ({
     setSelectedAdminName("");
   };
 
+  // DIH-2 D-4: the metric cards are optional-module surfaces. rainfall /
+  // temperature / active-stations are weather-derived; field reports are IKS.
+  // A deployment with the module off (DIH_MODULES) hides those cards entirely,
+  // and the metrics column collapses when none remain (map goes full width).
+  const weatherOn = useModule("weather");
+  const iksOn = useModule("iks");
+  const showMetricsColumn = weatherOn || iksOn;
+
   const currentMetrics = metricsState || metrics || {};
   const rainfall = currentMetrics.rainfall || {};
   const temperature = currentMetrics.temperature || {};
@@ -270,82 +279,106 @@ const DroughtMapSection = ({
         </div>
 
         <div className="flex flex-col lg:flex-row min-h-[580px]">
-          <div className="w-full lg:w-1/3 flex flex-col min-h-[580px] lg:border-r border-neutral-200 [&>div:last-child]:border-b-0">
-            {selectedAdminId && (
-              <div className="p-3 bg-blue-50 border-b border-neutral-200 flex items-center justify-between">
-                <span className="text-xs text-blue-700 font-medium flex items-center gap-1">
-                  Viewing: <strong>{selectedAdminName}</strong>
-                </span>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<CloseCircleOutlined />}
-                  onClick={clearAdminFilter}
-                  className="text-xs text-blue-600 hover:text-blue-800 p-0 h-auto"
-                >
-                  Clear filter
-                </Button>
-              </div>
-            )}
+          {showMetricsColumn && (
+            <div className="w-full lg:w-1/3 flex flex-col min-h-[580px] lg:border-r border-neutral-200 [&>div:last-child]:border-b-0">
+              {selectedAdminId && (
+                <div className="p-3 bg-blue-50 border-b border-neutral-200 flex items-center justify-between">
+                  <span className="text-xs text-blue-700 font-medium flex items-center gap-1">
+                    Viewing: <strong>{selectedAdminName}</strong>
+                  </span>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<CloseCircleOutlined />}
+                    onClick={clearAdminFilter}
+                    className="text-xs text-blue-600 hover:text-blue-800 p-0 h-auto"
+                  >
+                    Clear filter
+                  </Button>
+                </div>
+              )}
 
-            {isMetricsLoading ? (
-              <>
-                <MetricSkeletonCard />
-                <MetricSkeletonCard />
-                <MetricSkeletonCard />
-                <MetricSkeletonCard />
-              </>
-            ) : (
-              <>
-                <MetricCard
-                  label={rainfall.label || "Precipitation vs 30-yr normal"}
-                  value={rainfall.value ?? "—"}
-                  unit={rainfall.value == null ? "" : rainfall.unit || "mm"}
-                  note={rainfall.note || ""}
-                  history={rainfall.history || []}
-                />
-                <MetricCard
-                  label={temperature.label || "Temperature vs 30 yr Normal"}
-                  value={temperature.value ?? "—"}
-                  unit={
-                    temperature.value == null ? "" : temperature.unit || "°C"
-                  }
-                  note={temperature.note || ""}
-                  history={temperature.history || []}
-                />
-                <MetricCard
-                  label={activeStations.label || "Active stations"}
-                  value={
-                    activeStations.total
-                      ? `${activeStations.online ?? 0}/${activeStations.total}`
-                      : "—"
-                  }
-                  note={activeStations.note || ""}
-                  percentage={
-                    activeStations.total
-                      ? (activeStations.onlinePct ?? 0)
-                      : null
-                  }
-                />
-                <MetricCard
-                  label={fieldReports.label || "Field reports"}
-                  value={fieldReports.count ?? 0}
-                  note={fieldReports.note || ""}
-                  accentValue={
-                    fieldReports.verifiedPct != null
-                      ? `${fieldReports.verifiedPct}%`
-                      : null
-                  }
-                  accentLabel={
-                    fieldReports.verifiedPct != null ? "verified" : null
-                  }
-                  percentage={fieldReports.verifiedPct}
-                />
-              </>
-            )}
-          </div>
+              {isMetricsLoading ? (
+                <>
+                  {weatherOn && (
+                    <>
+                      <MetricSkeletonCard />
+                      <MetricSkeletonCard />
+                      <MetricSkeletonCard />
+                    </>
+                  )}
+                  {iksOn && <MetricSkeletonCard />}
+                </>
+              ) : (
+                <>
+                  {weatherOn && (
+                    <>
+                      <MetricCard
+                        label={
+                          rainfall.label || "Precipitation vs 30-yr normal"
+                        }
+                        value={rainfall.value ?? "—"}
+                        unit={
+                          rainfall.value == null ? "" : rainfall.unit || "mm"
+                        }
+                        note={rainfall.note || ""}
+                        history={rainfall.history || []}
+                      />
+                      <MetricCard
+                        label={
+                          temperature.label || "Temperature vs 30 yr Normal"
+                        }
+                        value={temperature.value ?? "—"}
+                        unit={
+                          temperature.value == null
+                            ? ""
+                            : temperature.unit || "°C"
+                        }
+                        note={temperature.note || ""}
+                        history={temperature.history || []}
+                      />
+                      <MetricCard
+                        label={activeStations.label || "Active stations"}
+                        value={
+                          activeStations.total
+                            ? `${activeStations.online ?? 0}/${activeStations.total}`
+                            : "—"
+                        }
+                        note={activeStations.note || ""}
+                        percentage={
+                          activeStations.total
+                            ? (activeStations.onlinePct ?? 0)
+                            : null
+                        }
+                      />
+                    </>
+                  )}
+                  {iksOn && (
+                    <MetricCard
+                      label={fieldReports.label || "Field reports"}
+                      value={fieldReports.count ?? 0}
+                      note={fieldReports.note || ""}
+                      accentValue={
+                        fieldReports.verifiedPct != null
+                          ? `${fieldReports.verifiedPct}%`
+                          : null
+                      }
+                      accentLabel={
+                        fieldReports.verifiedPct != null ? "verified" : null
+                      }
+                      percentage={fieldReports.verifiedPct}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
-          <div className="w-full lg:w-2/3 flex flex-col min-h-[580px]">
+          <div
+            className={`w-full flex flex-col min-h-[580px] ${
+              showMetricsColumn ? "lg:w-2/3" : "lg:w-full"
+            }`}
+          >
             <div className="flex flex-wrap items-center gap-4 p-4 border-b border-neutral-200">
               <Select
                 value={currentID}

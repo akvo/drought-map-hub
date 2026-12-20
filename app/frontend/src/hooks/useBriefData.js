@@ -31,7 +31,7 @@ const useBriefData = (administrationId) => {
     if (!administrationId) {
       setData({ cdi: null, risk: null, activities: [], situation: null });
       setLoading(false);
-      return undefined;
+      return;
     }
     let cancelled = false;
     const load = async () => {

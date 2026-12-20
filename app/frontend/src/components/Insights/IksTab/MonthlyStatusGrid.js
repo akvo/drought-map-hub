@@ -76,7 +76,7 @@ const MonthlyStatusGrid = ({
                         ...custom.style,
                         boxShadow: `inset 0 0 0 1000px ${custom.style.backgroundColor}`,
                       }
-                    : undefined
+                    : void 0
                 }
               >
                 <span>{state}</span>
@@ -97,7 +97,7 @@ const MonthlyStatusGrid = ({
           <span key={idx} className="flex items-center gap-1">
             <span
               className={`w-2.5 h-2.5 block rounded-full ${item.color ?? ""}`}
-              style={item.hex ? { backgroundColor: item.hex } : undefined}
+              style={item.hex ? { backgroundColor: item.hex } : void 0}
             ></span>{" "}
             {item.label}
           </span>

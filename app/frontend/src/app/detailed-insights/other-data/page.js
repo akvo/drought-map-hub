@@ -58,7 +58,7 @@ const loadDataset = async (def, administrationId) => {
 };
 
 const formatValue = (value, unit) => {
-  if (value === null || value === undefined) {
+  if (value == null) {
     return "No data";
   }
   return unit ? `${value} ${unit}` : `${value}`;

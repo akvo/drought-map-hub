@@ -69,8 +69,7 @@ const formatValue = (value, unit) => {
   if (value == null) {
     return "No data";
   }
-  const shown =
-    typeof value === "number" ? value.toLocaleString(undefined) : value;
+  const shown = typeof value === "number" ? value.toLocaleString() : value;
   return unit ? `${shown} ${unit}` : shown;
 };
 
@@ -131,7 +130,7 @@ const ChoroplethLayer = ({ layer, onAdminSelect, selectedId }) => {
   const isCategorical = Boolean(layer.legend?.categories);
 
   const colorFor = (row) => {
-    if (!row || row.value === undefined || row.value === null) {
+    if (!row || row.value == null) {
       return null;
     }
     if (drought) {
@@ -288,7 +287,7 @@ const LayerMap = ({ layer, compareLayer, onAdminSelect, selectedAdminId }) => {
         return (
           <ChoroplethLayer
             layer={target}
-            onAdminSelect={interactive ? onAdminSelect : undefined}
+            onAdminSelect={interactive ? onAdminSelect : void 0}
             selectedId={selectedAdminId}
           />
         );

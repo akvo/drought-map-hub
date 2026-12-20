@@ -217,7 +217,7 @@ const ObserverListPage = () => {
     <div className="w-full h-auto">
       {/* Header */}
       <div className="px-4 sm:px-8 md:px-12 xl:px-20 pt-4 pb-0">
-        <div className="mx-auto w-full max-w-[1280px]">
+        <div className="mx-auto w-full max-w-[1504px]">
           <CWHeader
             subtitle={`Your station \u00B7 ${stationLabel} \u00B7 ${stationGroup} region`}
             userName={null}
@@ -232,7 +232,7 @@ const ObserverListPage = () => {
           aria-hidden
           className="absolute inset-0 bg-dhi-pattern bg-cover bg-center bg-no-repeat opacity-30 pointer-events-none"
         />
-        <div className="relative mx-auto w-full max-w-[1280px]">
+        <div className="relative mx-auto w-full max-w-[1504px]">
           <h1 className="text-[28px] font-bold leading-10 text-[#333333] mb-2">
             {stationLabel}
           </h1>
@@ -260,7 +260,7 @@ const ObserverListPage = () => {
           aria-hidden
           className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
         />
-        <section className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px] border border-[#eaecf0] bg-white">
+        <section className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px] border border-[#eaecf0] bg-white">
           <div className="border-b border-[#eaecf0] px-4 py-4 sm:px-6 flex items-center justify-between">
             <h2 className="text-xl font-semibold leading-7 text-[#333333]">
               Reporting history

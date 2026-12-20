@@ -13,7 +13,12 @@ const Footer = ({ appName = APP_SETTINGS.title }) => {
   }
   return (
     <footer className="w-full bg-white border-t border-t-neutral-300 flex flex-col items-center gap-16 pt-16 print:hidden">
-      <div className="container mx-auto w-full flex flex-col gap-10 lg:flex-row lg:justify-between">
+      {/* `container px-4` is the one content column the whole app shares — the
+          raw container (max 1536) with a slim 16px gutter, i.e. ~1504px wide.
+          National Overview, DashboardLayout's <main> and every page column
+          (max-w-[1504px]) use the same, so the footer lines up with the content
+          above it on every surface. */}
+      <div className="container mx-auto w-full px-4 flex flex-col gap-10 lg:flex-row lg:justify-between">
         <p className="w-full max-w-[320px] text-base text-[#606060]">
           {APP_SETTINGS.about}
         </p>
@@ -39,7 +44,7 @@ const Footer = ({ appName = APP_SETTINGS.title }) => {
       </div>
 
       <div className="w-full bg-primary">
-        <div className="container mx-auto w-full py-10 flex flex-row items-center justify-between gap-4 text-primary-foreground text-sm">
+        <div className="container mx-auto w-full px-4 py-10 flex flex-row items-center justify-between gap-4 text-primary-foreground text-sm">
           <p>
             &copy; {dayjs().format("YYYY")} - {appName}
           </p>

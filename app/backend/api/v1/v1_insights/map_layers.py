@@ -25,6 +25,7 @@ from django.conf import settings
 from api.v1.v1_indicators.models import Indicator
 from api.v1.v1_insights.chirps_extract import read_sidecar
 from api.v1.v1_insights.constants import (
+    AGRO_WGS84_TOPOJSON,
     BUILDABLE,
     DESCRIPTIONS,
     CHIRPS_MONTHLY_DIR,
@@ -35,6 +36,7 @@ from api.v1.v1_insights.constants import (
     RAMP_POPULATION,
     RAMP_PRECIPITATION,
     REGION_PROPERTY,
+    REGION_TOPOJSON,
 )
 from api.v1.v1_insights.drought_aggregation import grouped_drought
 from api.v1.v1_publication.constants import PublicationStatus
@@ -42,6 +44,7 @@ from api.v1.v1_publication.models import (
     Administration,
     Publication,
 )
+from utils.modules import module_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -365,3 +368,77 @@ def build_layer(key: str, year_month: str = None):
     if builder is None:
         return None
     return builder(year_month) if key in _MONTHLY else builder()
+
+
+# Layers an optional module owns. Absent from this map => no module gate, so
+# the layer shows purely on data availability. `precipitation` is weather-
+# derived, so it also hides when the `weather` module is off (DIH-2a OQ-B).
+LAYER_MODULE = {"precipitation": "weather"}
+
+
+def _any_monthly_chirps() -> bool:
+    """True when at least one CHIRPS monthly raster has been fetched."""
+    directory = os.path.join(settings.BASE_DIR, CHIRPS_MONTHLY_DIR)
+    try:
+        return any(name.endswith(".tif") for name in os.listdir(directory))
+    except OSError:
+        return False
+
+
+def _topojson_exists(relative_path: str) -> bool:
+    return os.path.exists(os.path.join(settings.BASE_DIR, relative_path))
+
+
+def has_data(key: str) -> bool:
+    """Cheap existence check for a layer's data — NOT a full build.
+
+    `visible_layers` calls this once per layer on every overview load, so each
+    branch must stay to one query / stat. The builders still own the real
+    per-month degradation; this only decides whether a tab is offered at all
+    (DIH-2 D-4: visibility = module AND data).
+    """
+    if key == "drought-class":
+        return True
+    if key == "esi":
+        # No per-indicator ESI raster in the generic hub (build_esi is always
+        # empty); re-enable on a per-indicator-ESI port.
+        return False
+    if key == "precipitation":
+        return _any_monthly_chirps()
+    if key == "land-use":
+        return Indicator.objects.filter(
+            land_use_dvi_agri__isnull=False
+        ).exists()
+    if key == "population":
+        return Indicator.objects.filter(population__isnull=False).exists()
+    if key == "regions":
+        return _topojson_exists(REGION_TOPOJSON) and (
+            Administration.objects.filter(region__isnull=False)
+            .exclude(region="")
+            .exists()
+        )
+    if key == "agro-eco":
+        return _topojson_exists(AGRO_WGS84_TOPOJSON) and (
+            Administration.objects.filter(zone__isnull=False)
+            .exclude(zone="")
+            .exists()
+        )
+    return False
+
+
+def visible_layers() -> list:
+    """The overview tab list: a layer is offered only when its module (if any)
+    is enabled AND its data exists (DIH-2 D-4). `drought-class` is the always-on
+    core layer; every other builder self-degrades per month on top of this."""
+    out = []
+    for layer in LAYERS:
+        key = layer["key"]
+        if key == "drought-class":
+            out.append(layer)
+            continue
+        mod = LAYER_MODULE.get(key)
+        if mod and not module_enabled(mod):
+            continue
+        if has_data(key):
+            out.append(layer)
+    return out

@@ -125,9 +125,7 @@ const BulkAcceptModal = ({
               <span className="flex-1 px-2 py-3">Condition</span>
               <span className="w-[86px] px-2 py-3">Score</span>
             </div>
-            <div
-              className={showAll ? "max-h-[320px] overflow-y-auto" : undefined}
-            >
+            <div className={showAll ? "max-h-[320px] overflow-y-auto" : void 0}>
               {visible.map((row) => (
                 <div
                   key={row.administration_id}

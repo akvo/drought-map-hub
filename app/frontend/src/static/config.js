@@ -226,6 +226,21 @@ export const PUBLIC_MENU_ITEMS = [
     label: "National overview",
   },
   {
+    // Same workflow, role-specific route + label (REF): reviewers review,
+    // admins validate. is_admin:false => reviewer (non-admin) only;
+    // is_admin:true => admin only. See Navbar's is_admin filter.
+    url: "/reviews",
+    label: "Drought review",
+    authenticated: true,
+    is_admin: false,
+  },
+  {
+    url: "/validations",
+    label: "Drought validation",
+    authenticated: true,
+    is_admin: true,
+  },
+  {
     url: "/detailed-insights",
     label: "Detailed insights",
     module: "insights",

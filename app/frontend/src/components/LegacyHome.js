@@ -1,6 +1,6 @@
 import dynamic from "next/dynamic";
 import { api, auth, getAppConfig } from "@/lib";
-import { FeedbackSection, LogoSection, PublicShell } from "@/components";
+import { FeedbackSection, PublicShell } from "@/components";
 import Link from "next/link";
 import { Button } from "antd";
 import { CaretRight } from "@/components/Icons";
@@ -69,7 +69,6 @@ const LegacyHome = async () => {
           </div>
         )}
       </div>
-      <LogoSection />
       <FeedbackSection />
     </PublicShell>
   );
