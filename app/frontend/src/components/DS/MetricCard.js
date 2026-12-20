@@ -31,15 +31,15 @@ const MetricCard = ({
   const Tag = onClick ? "button" : "div";
   return (
     <Tag
-      type={onClick ? "button" : undefined}
-      onClick={onClick || undefined}
-      aria-pressed={onClick ? active : undefined}
+      type={onClick ? "button" : void 0}
+      onClick={onClick || void 0}
+      aria-pressed={onClick ? active : void 0}
       title={
         onClick
           ? active
             ? "Filtering by this. Click to clear."
             : "Click to filter the table by this"
-          : undefined
+          : void 0
       }
       className={classNames(
         "flex min-w-0 flex-1 flex-col gap-4 border bg-white p-4",

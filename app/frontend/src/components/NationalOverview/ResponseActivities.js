@@ -63,6 +63,13 @@ const ResponseActivities = ({ responseActivities }) => {
     priorityAreasHref = "/brief-builder",
   } = responseActivities || {};
 
+  // Loaded but no sector activities (not enough client data) -> hide the whole
+  // section instead of showing an empty "0 activities" card. The null-prop
+  // (loading) case above still renders the skeleton. ponytail.
+  if (sectors.length === 0) {
+    return null;
+  }
+
   return (
     <section className="w-full">
       <div className="border border-cardBorder bg-white">

@@ -190,10 +190,10 @@ python cdi/src/cdi-scripts/derive_indices.py --param {spi|sm|evi2|esi|all} --fro
 
 ## 10. Open Questions
 
-- [ ] **OQ-1**: The ESI formula and variables. Is the z-score capped at ±3? **— PENDING: NDMC to confirm the ESI formula/variables; working default: ESI = ET/PET ratio, z-score per calendar month, clipped at ±3σ, then Φ.**
+- [x] **OQ-1**: The ESI formula and variables. Is the z-score capped at ±3? **— LOCKED 2026-12-18 (no further NDMC support): ESI = ET/PET ratio, z-score per calendar month, clipped at ±3σ, then Φ. Final.**
 - [x] **OQ-2**: What counts as a "significant" EVI2 sensor offset? Proposed: apply it where the mean offset is greater than 0.5 × the standard deviation of month-to-month EVI2 change. **— RESOLVED 2026-10-12: adopt the proposed rule.**
-- [ ] **OQ-3**: NDMC's "modelled backups" for EVI2. Should our pre-2012 history be modelled too, or is 14 years acceptable? D-2 in EPIC-2 says 14 years is acceptable for now. **— PENDING: NDMC to confirm the EVI2 long history; working default: 14-year EVI2 baseline, no pre-2012 modelled backfill.**
-- [ ] **OQ-4**: CHIRPS v3 and the SPI calibration period. **— PENDING: NDMC to confirm the CHIRPS version/SPI calibration; working default: CHIRPS-2.0 with its existing calibration.**
+- [x] **OQ-3**: NDMC's "modelled backups" for EVI2. Should our pre-2012 history be modelled too, or is 14 years acceptable? D-2 in EPIC-2 says 14 years is acceptable for now. **— LOCKED 2026-12-18 (no further NDMC support): 14-year EVI2 baseline, no pre-2012 modelled backfill. Final.**
+- [x] **OQ-4**: CHIRPS v3 and the SPI calibration period. **— RESOLVED 2026-12-07 ([CDP-1 OQ-2](CDP-1_raw-data-fetch.md#10-open-questions), CDP-S A/B vs NDMC, not NDMC confirmation): CHIRPS v3.0 (matches NDMC's `chirps_spi_3mn`; v2.0 does not). SPI uses the in-house rolling-baseline calibration, which already matches NDMC ([CDP-5](CDP-5_eswatini-validation.md)); no separate calibration slice needed. Final.**
 
 ---
 

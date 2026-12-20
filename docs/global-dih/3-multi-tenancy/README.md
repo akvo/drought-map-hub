@@ -1,7 +1,25 @@
 # Global DIH — 3. Multi-tenancy (foundation)
 
-> **Status**: Foundation / proposal. This document defines the target architecture and the task series; it must be reviewed and agreed **before** the cascade edits to WS-2 (DIH-1..10), HANDOFF and README are applied.
+> **Status**: Foundation / proposal — **approved-but-deferred** (see Re-assessment 2026-12-18). This document defines the target architecture and the task series; it must be reviewed and agreed **before** the cascade edits to WS-2 (DIH-1..10), HANDOFF and README are applied.
 > **Pattern source**: Akvo MIS `MT-*` design docs (`akvo-mis/doc/design`). We reuse its proven slices; we do **not** copy the parts MIS has and we don't (it has no heavy external pipeline).
+
+---
+
+## Re-assessment — 2026-12-18 (deployment reality + WS-2 progress)
+
+Re-checked against two facts that post-date the 2026-10-30 proposal: (a) `app/` (+ Rundeck) runs on **k8s** while `cdi/` is a **separate clone on a far-apart server** (which already forced [CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md) §4.1 to replace `post-installation.sh`'s filesystem `cp` with a Hub config API); (b) WS-2 (DIH-1..10) is now **shipped single-tenant**.
+
+**Verdict: the separate-servers reality does NOT invalidate the MT-11 design — it reinforces it. What changed is cost/timing, not architecture. Keep WS-3 approved-but-deferred; do not run the cascade until ≥2 concurrent countries are actually committed.**
+
+1. **Separate servers confirm the two MT-11 pillars.**
+   - *Config over HTTP, not filesystem*: [MT-11](MT-11_central-pipeline.md) 11a (`GET /api/v1/pipeline/tenants`) already replaces the bind-mounted config file. This is the **same direction** as the single-tenant [CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md) §4.1 Hub config API — so the split deployment strengthens MT-11, not conflicts with it.
+   - *Rundeck triggers a remote CDI node over SSH*: already the model today (Rundeck on `app/`, `job.sh` on the remote CDI VM). D-MT-5 (Rundeck triggers, per-tenant loop in `job.sh`) holds unchanged. The single, manually-provisioned, shared CDI VM only **re-underlines** the SPOF + one-central-CDS-account model already captured in [MT-11 section 7.2](MT-11_central-pipeline.md#7-feasibility-assessment); no feasibility verdict changes.
+
+2. **WS-2 progress raised the refactor cost.** MT is still unstarted, but everything E1 must refactor — `DIH_MODULES` per-instance, one `appConfig`, `COUNTRY_DIR`, one `SiteConfig` — is now **shipped single-tenant**. The "invasive scoping refactor across every query site" surface is larger than when the proposal was written. With **B-5 (no second country committed)** still true, YAGNI applies: ~2 weeks of invasive refactor for a tenant that does not yet exist.
+
+3. **The lazy, correct path.** MT already states D-1 is *reframed, not deleted* — a standalone tenant stays valid. So **a second country (if it comes) ships as a second standalone `default`-tenant deployment, NOT as a trigger for the WS-3 cascade.** Run WS-3 only once ≥2 countries run concurrently and self-service onboarding (MT-6) is a real need.
+
+4. **One cheap forward-compat action (independent of the defer).** [CDP-6](../1-cdi-data-pipeline/CDP-6_pipeline-integration.md) §4.1 (single-tenant Hub config API) and [MT-11](MT-11_central-pipeline.md) 11a (`/pipeline/tenants`) are the **same idea at different tenancy** — the single-tenant endpoint is the degenerate case (one tenant = `default`). Design CDP-6 §4.1 as the narrow form of MT-11 11a so WS-3 extends it rather than rebuilding it. No code now; just a design note when CDP-6 §4.1 is implemented.
 
 ---
 

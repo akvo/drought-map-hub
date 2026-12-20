@@ -142,7 +142,7 @@ const PublicationsPage = () => {
         const base = `/admin/rasters?page=${page}&category=${category}`;
         const apiURL = status ? `${base}&status=${status}` : base;
         const { data, total } = await api("GET", apiURL);
-        if (total !== undefined) {
+        if (total != null) {
           setTotalData(total);
         }
         if (data) {
@@ -180,7 +180,7 @@ const PublicationsPage = () => {
           className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
         />
         <Can I="read" a="Publication">
-          <section className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px] border border-cardBorder bg-white">
+          <section className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px] border border-cardBorder bg-white">
             <div className="flex flex-col gap-4 border-b border-cardBorder p-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
               <h2 className="text-xl font-semibold leading-7 text-[#333333]">
                 Publications
@@ -235,7 +235,7 @@ const PublicationsPage = () => {
             />
           </section>
         </Can>
-        <div className="mx-auto w-full max-w-[1280px] py-6">
+        <div className="mx-auto w-full max-w-[1504px] py-6">
           <FeedbackSection />
         </div>
       </div>

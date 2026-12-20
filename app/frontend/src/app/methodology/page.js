@@ -52,7 +52,7 @@ const ReferenceTable = ({ columns, rows }) => (
           {columns.map((col) => (
             <th
               key={col.key}
-              style={col.width ? { width: col.width } : undefined}
+              style={col.width ? { width: col.width } : void 0}
               className="px-4 py-3 text-xs font-normal leading-[18px] text-textSecondary"
             >
               {col.label}

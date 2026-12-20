@@ -70,3 +70,4 @@ var datasets=[{"key":"ndvi_anomaly","label":"NDVI anomaly","unit":"%","source":"
 ## 7. References
 
 - [EPIC-1](README.md) section 4.1, section 5; [DIH-9](DIH-9_setup-wizard-theme-and-modules.md) (modules source).
+- Visibility gaps still open after this task (home map `LAYERS` filter, profile-menu "Activity Library" gate) + the **data-availability** principle that extends this task's module gating (D-4): [DIH-2](DIH-2_module-system.md) section 1a. (The detailed-insights sub-tab gate here is verified correct there.)

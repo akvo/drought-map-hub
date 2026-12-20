@@ -3,7 +3,7 @@
 import { Button, Form, Input, message, Result } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogoSection, PublicShell, SubmitButton } from "@/components";
+import { PublicShell, SubmitButton } from "@/components";
 import { api, auth } from "@/lib";
 
 const { useForm } = Form;
@@ -137,7 +137,6 @@ const FeedbackPage = () => {
           </div>
         </div>
       </div>
-      <LogoSection />
     </PublicShell>
   );
 };

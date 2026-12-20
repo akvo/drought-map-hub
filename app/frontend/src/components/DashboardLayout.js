@@ -1,58 +1,21 @@
 "use client";
 
-import Link from "next/link";
-import { Dropdown } from "antd";
-import { UserCircle } from "./Icons";
-import { LogoutButton } from "./Buttons";
-import { USER_ROLES } from "@/static/config";
-import { getProfileDropdownItems } from "@/lib";
+import Navbar from "./Navbar";
 
-const DashboardLayout = ({ user, children }) => {
-  const menuByRoles = getProfileDropdownItems(user);
-  const menuItems = [
-    ...menuByRoles,
-    {
-      key: 99,
-      label: <LogoutButton className="dropdown-item" />,
-    },
-  ];
-  return (
-    <div className="w-full min-h-screen">
-      <div className="w-full py-2 bg-primary sticky top-0 z-50">
-        <div className="w-full container flex flex-row justify-between items-center">
-          <div>
-            <Link
-              href={
-                user?.role === USER_ROLES.admin ? "/publications" : "/reviews"
-              }
-              className="text-primary-foreground"
-            >
-              Dashboard
-            </Link>
-          </div>
-          <div>
-            <Dropdown
-              placement="bottomRight"
-              menu={{
-                items: menuItems,
-              }}
-              trigger={["click"]}
-              overlayClassName="dropdown-profile"
-            >
-              <a
-                role="button"
-                className="text-primary-foreground"
-                onClick={(e) => e.preventDefault()}
-              >
-                <UserCircle size={32} />
-              </a>
-            </Dropdown>
-          </div>
-        </div>
-      </div>
-      <main className="w-full container">{children}</main>
-    </div>
-  );
-};
+/**
+ * Authenticated/admin shell. DIH-10 D-A1 originally kept a minimal "Dashboard"
+ * bar here, but the v2-porting punch-list (#4 container not aligned, #5 menu
+ * not synced with REF) called for parity with REF's AppShell: admin pages now
+ * wear the same full <Navbar> as the public surfaces (nav tabs + the REF-synced
+ * profile dropdown). The green bar is full-width like the public navbar, and
+ * the content sits in the same 1280-wide column as every page, so the header
+ * no longer misaligns with it. Footer is rendered once by the root layout.
+ */
+const DashboardLayout = ({ user, children }) => (
+  <div className="w-full min-h-screen">
+    <Navbar session={user} />
+    <main className="w-full container px-4">{children}</main>
+  </div>
+);
 
 export default DashboardLayout;

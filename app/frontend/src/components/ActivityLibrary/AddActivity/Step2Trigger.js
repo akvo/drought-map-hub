@@ -163,7 +163,7 @@ export default function Step2Trigger({ formData, setFormData }) {
                           backgroundColor: cls.color,
                           color: textOn(cls.color),
                         }
-                      : undefined
+                      : void 0
                   }
                   className={`px-3 py-1 rounded-[8px] text-sm font-normal transition-all ${
                     isActive

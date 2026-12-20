@@ -58,7 +58,7 @@ The short list sent to the colleague, in four groups:
 | CDP-0 OQ-3/4 | No wholesale app move: port backend APIs first, frontend iteratively. Keep both CDI repos. | 10-12 |
 | EPIC-2 OQ-5 | One VM, one config per country (so prefix GeoNode categories per country). | 10-12 |
 | EPIC-2 OQ-4 | Accept the ERA5-Land licence now. | 10-12 |
-| EPIC-2 OQ-3 | Pass threshold: ≥80% units same D-class, none >1 class apart (TWG to confirm). | 10-12 |
+| EPIC-2 OQ-3 | Pass threshold: ≥80% units same D-class, >1 class apart relaxed to ≤1% (CDP-5 D-4). **Self-set, final 2026-12-18** — NDMC support ended, so the bar is set in-house, not confirmed externally. | 10-12, **finalised 12-18** |
 | EPIC-2 OQ-1 | Iwan owns and sends the NDMC correspondence directly. | 10-12 |
 
 ---

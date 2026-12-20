@@ -1,3 +1,7 @@
 {
-  "extends": ["next/core-web-vitals"]
+  "extends": ["next/core-web-vitals"],
+  "rules": {
+    "no-undefined": "error",
+    "@next/next/no-img-element": "off"
+  }
 }

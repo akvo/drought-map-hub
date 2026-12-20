@@ -34,6 +34,37 @@ So DIH-2 builds the **switch mechanism** now (future-proofing, B-5) — there is
 
 Also, when `v1_weather` is ported, fix its stale comment `v1_weather/services.py:41-43` ("v1_publication never imports v1_weather" — false, see `review/utils.py:18`).
 
+## 1a. Porting issues found — visibility is incomplete (generic repo today)
+
+> Added 2026-12-18 from a review of the live generic hub (screenshots in [`issues/`](issues/)). DIH-3 wired module **flags** to some surfaces, but the module system is only **half** applied, and one gap is a new principle this doc must own.
+
+**New principle (D-4): visibility = module-enabled AND data-available.** DIH-3 hides a surface when its *module* is off. It does **not** hide a surface when the module is on but the **client brought no data** for it — so a layer tab, a zone grouping, or an overview metric renders as an **empty frame**. That violates DIH-3's own "absent, not empty" rule; this doc extends that rule from module-presence to **data-presence**. The home map's empty "Agro-ecological zones"/"Regions" and the full greyed layer-tab row (issues 1–2) are exactly this gap.
+
+**Three ungated/undergated surfaces that exist in the generic repo *now*** — unlike the Eswatini-v2 refs in the section-1 table, these are live here and each must be gated as part of DIH-3/DIH-7; tracked here as the contract:
+
+| Surface | Where (generic repo) | Today | Must become |
+|---|---|---|---|
+| Home map layer tabs | `v1_insights/constants.py` `LAYERS` → `v1_insights/services.py:772` → `NationalOverview/DroughtMapSection.js` (renders `mapData.layers`) | static 7-layer list returned unconditionally — but **each `map_layers` builder already self-degrades to `empty_layer` when it has no data** | the overview service filters `LAYERS` by each builder's existing empty/non-empty check (`map_layers.BUILDERS`): a tab appears only when its builder returns data. Signals already in code — `precipitation`=CHIRPS sidecar; `land-use`/`population`=`Indicator` columns; `regions`/`agro-eco`=`Administration.region`/`.zone` + `source/*.topojson`. **`esi` is hard-coded empty (`build_esi`) → drop it from the generic tab list** until per-indicator ESI exists. Additionally `precipitation` **also** gates on the `weather` module (OQ-B): shown only when `weather` is on **and** CHIRPS data exists. No new config (supersedes the earlier "uploaded zone GeoJSON" idea; see D-5). |
+| Breakdown-by-zones groupings | `NationalOverview/BreakdownByZones.js` `GROUPING_OPTIONS` (hard-coded climatic + regions) | both always shown; empty piecharts when no admin unit carries a `region`/`zone` (`REGION_OPTIONS = []`, `config.js:358`) | each grouping shown only when it has data — admin units carry `region`/`zone` and the geometry file exists (the backend `get_zones_data`/geo endpoints already degrade); neither present → hide the whole section. |
+| Authenticated profile menu | `lib/helper.js` `getProfileDropdownItems` ("Activity Library", lines 66–77) | shown for staff with **route-only** `useModule("activity")` → **404 on click** when the module is off | gate the menu item itself by `useModule("activity")` so it is **absent**, not a dead link (issue 5). The public navbar already gates this way (`Navbar.js:38-45`); the profile dropdown does not. |
+
+**Client zone/region input is admin data + static geometry, not a setup upload (D-5).** Regions/agro-eco are **already data-driven in the backend**: grouped from `Administration.region`/`.zone` (per-admin `CharField`, `app/backend/api/v1/v1_publication/models.py:18-19`), with geometry served from static `source/*.topojson` files (`REGION_TOPOJSON`/`AGRO_WGS84_TOPOJSON`, 404 when absent, `v1_insights/views.py:201-250`). So the client input is **(a)** those two topojson files provisioned in `source/`, and **(b)** `Administration.region`/`.zone` populated during administration seeding — **not** a new `SiteConfig.zones` field or a wizard GeoJSON upload. The only code gap is that `LAYERS` and `GROUPING_OPTIONS` don't consult the availability the builders already compute. Owner: administration seeding + country pack ([DIH-4](DIH-4_country-pack.md)) provision the files + region/zone values; the hide logic is [DIH-3](DIH-3_module-flags-frontend.md)/[DIH-7](DIH-7_client-data.md). (`REGION_OPTIONS = []` at `frontend/src/static/config.js:358-361` is a separate, now-unused frontend list.)
+
+### Issue triage (all seven screenshots)
+
+| # | Screenshot | Class | Owner / fix |
+|---|---|---|---|
+| 1 | empty agro-ecological zones & regions | **data** | provision `source/*.topojson` + seed `Administration.region`/`.zone` (D-5); hide grouping when its data is absent — [DIH-4](DIH-4_country-pack.md), hide logic [DIH-3](DIH-3_module-flags-frontend.md) |
+| 2 | home map shows every layer tab by default | **data** | filter `LAYERS` by each builder's existing empty-check; drop `esi` (D-4) — [DIH-3](DIH-3_module-flags-frontend.md)/[DIH-7](DIH-7_client-data.md) |
+| 5 | profile menu "Activity Library" ungated (404) | **module** | gate the menu item by `useModule("activity")` — [DIH-3](DIH-3_module-flags-frontend.md) |
+| — | Detailed-insights sub-tabs (weather explorer, IKS) | **module** | ✅ **verified correct** — `InsightsShell.js:23-71` tags weather/iks/datasets/risk_level tabs with their flag and filters by `useModule`; subroutes 404'd. Shows only when the module is enabled (or `modules` unset = all-on). Not a gap. |
+| 7 | hard-coded Eswatini org logos | **branding** | per-instance logos via country pack — [DIH-4](DIH-4_country-pack.md) / [MT-7](../3-multi-tenancy/MT-7_per-tenant-branding-config.md) |
+| 6 | "About" text | ✅ **resolved** | keep hard-coded (OQ-D) — the generic About is already country-agnostic; `name`/`admin_label`/TWG orgs come from `appConfig`. No config plumbing; optional REFF structural alignment (`static/about/*`). |
+| 3 | feedback-bar button style | cosmetic | tracked UI fix (`FeedbackSection`) — not module work |
+| 4 | dashboard container misaligned | cosmetic | tracked UI fix (dashboard layout container) — not module work |
+
+Logos (7) and cosmetics (3, 4) are logged here for traceability; they are **not DIH-2 scope** — logos are [DIH-4](DIH-4_country-pack.md)/[MT-7](../3-multi-tenancy/MT-7_per-tenant-branding-config.md), cosmetics are ordinary UI fixes. About text (6) is resolved: it stays hard-coded (OQ-D) — the generic copy is already country-agnostic.
+
 ## 2. Scope
 
 **The gating mechanism only**, shipped against today's generic repo:
@@ -61,6 +92,8 @@ Also, when `v1_weather` is ported, fix its stale comment `v1_weather/services.py
 - **D-2**: a disabled module stays in `INSTALLED_APPS`, just not wired (every optional app has an FK to `Administration`; uninstalling breaks migrations).
 - **D-3**: core call sites guard with a local import, they do not plug into a registry (one implementation per slot — a registry would be abstraction for its own sake).
 - **Mechanism-now, guards-with-port** (this task): because the generic repo has no optional apps yet, DIH-2 ships only the switch; each port wires itself through it.
+- **D-4: visibility = module-enabled ∧ data-available** (section 1a). A surface (map layer, zone grouping, overview metric, menu item) is shown only when its module is on **and** the client supplied the backing data; otherwise it is absent, not an empty frame. Extends DIH-3's "absent, not empty" from module-presence to data-presence. The per-surface filter lives where the surface is built — not in a new abstraction. For most map layers the gate is pure **data-presence**: each `map_layers` builder already returns `empty_layer` when it has no data, so the fix wires `LAYERS` to that existing check — no new config. The one exception is `precipitation`, which **also** gates on the `weather` module (OQ-B) — it is weather-derived, so a deployment with weather off hides the rainfall layer even if a CHIRPS file exists. `esi` is dropped regardless.
+- **D-5: regions/agro-eco are driven by admin-unit fields + static geometry, not a setup upload.** The groupings come from `Administration.region`/`.zone` (seeded per admin unit) joined to static `source/*.topojson` geometry (`REGION_TOPOJSON`/`AGRO_WGS84_TOPOJSON`), both already wired in the backend. Provisioning = seed the fields + drop the topojson files (country pack, DIH-4); **no `SiteConfig.zones` field and no wizard GeoJSON upload.** Absent data → the `regions`/`agro-eco` map tab and the breakdown grouping are hidden. (Corrects the earlier assumption that these needed a setup upload.)
 
 ## Implementation steps
 
@@ -89,6 +122,13 @@ Also, when `v1_weather` is ported, fix its stale comment `v1_weather/services.py
 **Per-port (owned + verified by each app's porting task, listed here as the contract):**
 - [ ] As a surface lands, its CoreOnly assertion is added: reviewer map `confidence: null` + `confidence_enabled: false` (weather), brief builds without IKS/risk blocks (iks/risk), national overview loads, weather/IKS/risk URLs 404, `config.js` lists no modules (DIH-3).
 
+**Visibility gaps found in porting (section 1a; D-4/D-5):**
+- [ ] The overview service filters `LAYERS` by each `map_layers` builder's existing empty-check; with only drought data the home map shows one tab, not seven, and `esi` is dropped until per-indicator ESI exists (issue 2).
+- [ ] `BreakdownByZones` renders a grouping only when it has data (`Administration.region`/`.zone` seeded + geometry present); none → the section is hidden, never empty piecharts (issue 1).
+- [ ] `Administration.region`/`.zone` and the `source/*.topojson` geometry are provisioned by the country pack — no `SiteConfig.zones`/wizard upload (D-5; DIH-4).
+- [ ] The profile dropdown's "Activity Library" is gated by `useModule("activity")` — absent when off, not a 404 (issue 5).
+- [ ] Branding (org logos, About copy) comes from per-instance config, not hard-coded Eswatini (issues 6–7; DIH-4/MT-7).
+
 **Verify by (goal-driven):** unit-test `module_enabled()` across unset/listed/omitted; a `CoreOnlyTestCase` with `override_settings(DIH_MODULES=[])` asserting `geonode` routes 404 and the core suite is green; a settings test that `risk_level`-without-`indicators` raises `ImproperlyConfigured`.
 
 ## 6. Dependencies / hand-offs
@@ -100,3 +140,6 @@ Also, when `v1_weather` is ported, fix its stale comment `v1_weather/services.py
 
 - [EPIC-1](README.md) section 1 (coupling), section 5 D-2/D-3, section 6 (matrix), section 9 (CoreOnly + leak check).
 - Generic repo today: `app/backend/drought_map_hub/urls.py` (static core includes), `app/backend/utils/` (helper home), `app/backend/job.sh` (`check_overdue_reviews` only).
+- Porting issues (section 1a): screenshots in [`issues/`](issues/); gap sites — `app/backend/api/v1/v1_insights/constants.py` (`LAYERS`) + `services.py:772`, `app/frontend/src/components/NationalOverview/DroughtMapSection.js` (`mapData.layers`) + `BreakdownByZones.js` (`GROUPING_OPTIONS`), `app/frontend/src/lib/helper.js` (`getProfileDropdownItems`), `app/frontend/src/components/Navbar.js` (public menu, already gated), `app/frontend/src/app/about/page.js` (branding).
+- Data sources (builders self-degrade to empty): `app/backend/api/v1/v1_insights/map_layers.py` (`BUILDERS` — `build_population`/`build_land_use` read `Indicator` columns, `build_precipitation` reads the CHIRPS sidecar, **`build_esi` is always empty**, `build_regions`/`build_agro_eco` read `Administration.region`/`.zone`), `v1_insights/views.py:201-250` (region/agro-eco geometry from `source/*.topojson`, 404 when absent), `app/backend/api/v1/v1_publication/models.py:18-19` (`Administration.region`/`.zone`).
+- Related owners: [DIH-3](DIH-3_module-flags-frontend.md) (frontend flags/gating), [DIH-4](DIH-4_country-pack.md) (admin `region`/`zone` seeding + `source/*.topojson` + branding), [DIH-7](DIH-7_client-data.md) (data-availability pattern), [MT-7](../3-multi-tenancy/MT-7_per-tenant-branding-config.md) (per-tenant branding). (DIH-9/setup is **not** involved — zones are admin data, not a wizard upload; see D-5.)

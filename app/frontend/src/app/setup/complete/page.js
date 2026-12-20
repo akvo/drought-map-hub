@@ -1,5 +1,4 @@
 import React from "react";
-import Link from "next/link";
 import { Button } from "antd";
 
 const CompletePage = () => {
@@ -13,11 +12,11 @@ const CompletePage = () => {
       <p className="w-full max-w-2xl text-sm text-[#606060]">
         Click the button below to proceed to the login page.
       </p>
-      <Link href="/login">
-        <Button type="primary" size="large">
-          Go to Login
-        </Button>
-      </Link>
+      {/* href (not next/link) → native full-page load so RootLayout re-reads
+          the freshly-set SiteConfig theme and applies the selected colour. */}
+      <Button type="primary" size="large" href="/login">
+        Go to Login
+      </Button>
     </div>
   );
 };

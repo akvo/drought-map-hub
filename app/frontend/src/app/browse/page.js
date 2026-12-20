@@ -1,6 +1,6 @@
 import dynamic from "next/dynamic";
 import { api, auth, getAppConfig } from "@/lib";
-import { FeedbackSection, LogoSection, PublicShell } from "@/components";
+import { FeedbackSection, PublicShell } from "@/components";
 
 import dayjs from "dayjs";
 import advancedFormat from "dayjs/plugin/advancedFormat";
@@ -60,7 +60,6 @@ const BrowsePage = async ({ searchParams }) => {
           <div dangerouslySetInnerHTML={{ __html: activeMap.narrative }} />
         </div>
       </div>
-      <LogoSection />
       <FeedbackSection />
     </PublicShell>
   );

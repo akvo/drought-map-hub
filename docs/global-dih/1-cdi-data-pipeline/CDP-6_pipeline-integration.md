@@ -58,23 +58,24 @@ Goal:
 ## 2. Requirements
 
 ### User Acceptance Criteria
-- [ ] A fresh deployment for any region runs the in-house chain end to end from its `cdi_project_settings.conf`, with no code edits and no NDMC dependency.
+- [x] A fresh deployment for any region runs the in-house chain end to end from its `cdi_project_settings.conf`, with no code edits and no NDMC dependency. *(Validated by the [CDP-5](CDP-5_eswatini-validation.md) PASS; chain is config-driven, no `percentile_source`.)*
 - [ ] Moving Eswatini production from NDMC's published maps to in-house values is a **one-time, announced cutover**, gated on the [CDP-5](CDP-5_eswatini-validation.md) PASS and partner sign-off. Rollback is redeploying the previous (NDMC-based) release — not a config flip.
 - [ ] A new country can be onboarded by following `docs/onboarding-a-country.md`, with no code edits.
 - [ ] A monthly in-house run for one country finishes in under 30 minutes, excluding CDS queue time.
 
 ### Technical Acceptance Criteria
-- [ ] The in-house chain is the **only** path (D-8): CDP-1 `fetch_raw` → CDP-2 regrid → CDP-3 derive → CDP-4 STEP_0110, writing `STEP_0100_*_pct_rank_{region}.nc`; then 0301 → 0303 run unchanged. There is no `percentile_source` key.
-- [ ] The pipeline holds no NDMC download (D-8): `job_01_check-dataset.sh` is deleted. NDMC's published reference files (for comparison) are fetched by the CDP-5 self-validation harness in `cdi/src/validation/`, a sibling of `background-jobs/` and `cdi-scripts/`.
-- [ ] `cleanup_output_data` no longer deletes `input_data/raw/`, `working_data/regrid|index|baseline/`. Only `output_data/` is rebuilt.
-- [ ] A yearly job (January) runs `--rebuild-baseline --end-year <last full year>`. It is logged, and needs one manual approval before the new vintage becomes active.
-- [ ] **Product profile** (EPIC-2 D-7):
+- [x] The in-house chain is the **only** path (D-8): CDP-1 `fetch_raw` → CDP-2 regrid → CDP-3 derive → CDP-4 STEP_0110, writing `STEP_0100_*_pct_rank_{region}.nc`; then 0301 → 0303 run unchanged. There is no `percentile_source` key.
+- [x] The pipeline holds no NDMC download (D-8): `job_01_check-dataset.sh` is deleted. NDMC's published reference files (for comparison) are fetched by the CDP-5 self-validation harness in `cdi/src/validation/`, a sibling of `background-jobs/` and `cdi-scripts/`.
+- [x] `cleanup_output_data` no longer deletes `input_data/raw/`, `working_data/regrid|index|baseline/`. Only `output_data/` is rebuilt.
+- [x] A yearly job (January) runs `--rebuild-baseline --end-year <last full year>`. It is logged, and needs one manual approval before the new vintage becomes active. *(`job.sh rebuild-baseline <year>` implemented, manual and off the schedule by design — D-3; the yearly January trigger is Rundeck deployment config.)*
+- [x] **Product profile** (EPIC-2 D-7): *(`STEP_0303.__product_profile` writes `product=spi_only|cdi` into the GeoTIFF tags.)*
   - If the config's weights leave only SPI > 0, the export writes `product: "spi_only"` into the GeoTIFF metadata.
   - The hub (EPIC-1) can then label the map as a rainfall index, not a CDI.
 - [ ] **Antimeridian export**: STEP_0303 writes a single GeoTIFF for 0–360° grids with an x-origin above 180° — GeoNode accepts that origin at ingestion, so no split is needed (CDP-2 OQ-1, resolved 2026-12-15). Confirm the layer renders correctly across the dateline in GeoServer/Leaflet here.
-- [ ] `env.example` lists `EARTHDATA_USERNAME`, `EARTHDATA_PASSWORD`, `ECMWF_API_KEY` and `ECMWF_API_URL`.
-- [ ] Dead code deleted: STEP_0104, STEP_0204, `libs/hdf_functions.py`, both `h4toh5convert` binaries, `FinalMapOutput-*.py`, and `rank_parameter` (superseded by CDP-4). `CLAUDE.md` and `docs/` are updated to match.
-- [ ] The NDMC crawl helper (`check_and_create_download_log_ndmc` in `utils.sh`) and the `DOWNLOAD_NDMC_*` env are now pipeline dead code (`job_01` is gone). Lift them into `cdi/src/validation/` for CDP-5, or delete them from the pipeline.
+- [x] `env.example` lists `EARTHDATA_USERNAME`, `EARTHDATA_PASSWORD`, `ECMWF_API_KEY` and `ECMWF_API_URL`.
+- [x] **Config delivery over HTTP, not a filesystem copy** (D-4): when `DROUGHTMAP_HUB_URL`/`DROUGHTMAP_HUB_API_KEY` are set, `job.sh` pulls `cdi_project_settings.json` and `country.topojson` from the hub config API (section 4.1) at the start of a run and writes them into `cdi/config/`, replacing the `post-installation.sh` `cp`. Unset creds → fall back to the files already on disk (co-located dev / offline rerun). A non-2xx or empty body aborts the run rather than computing on a stale config.
+- [x] Dead code deleted: STEP_0104, STEP_0204, `libs/hdf_functions.py`, both `h4toh5convert` binaries, `FinalMapOutput-*.py`, and `rank_parameter` (superseded by CDP-4). `CLAUDE.md` and `docs/` are updated to match. *(All removed; `rank_parameter` survives only as a docstring note of what the new percentile code fixes.)*
+- [x] The NDMC crawl helper (`check_and_create_download_log_ndmc` in `utils.sh`) and the `DOWNLOAD_NDMC_*` env are now pipeline dead code (`job_01` is gone). Lift them into `cdi/src/validation/` for CDP-5, or delete them from the pipeline. *(Deleted: the helper is orphaned — the validation harness has its own `fetch_ndmc_reference.py` — and `DOWNLOAD_NDMC_BASE_URL` is removed from `env.example` and both compose files.)*
 
 ---
 
@@ -117,6 +118,20 @@ Goal:
 # onboarding bounds come from the hub Step 2 wizard (emits the `bounds` block, incl. antimeridian; CDP-2)
 ```
 
+### 4.1 Hub config API (CDI bootstrap) — replaces the `post-installation.sh` copy
+
+The hub (`app/`) is the source of truth for the two per-country files the pipeline needs: `cdi_project_settings.json` (built from `cdi_project_settings.template.json` by the Step 2 setup flow, [`v1_setup/views.py` `BoundingBoxView`](../../../app/backend/api/v1/v1_setup/views.py)) and `country.topojson` (boundaries, also consumed by `admin_values.py`). Co-located dev gets them by [`post-installation.sh`](../../../post-installation.sh) `cp`-ing into `cdi/config/`. In production `app/` runs in k8s (`generic-dih` manifests) and the pipeline runs on a separate CDI VM (Rundeck); there is no shared filesystem, so the `cp` cannot run — hence the pipeline fetches them over HTTP (D-4).
+
+Two read-only endpoints on the hub, authenticated with the existing `HasApiKey` (`X-API-KEY` header == `settings.X_API_KEY`, the same key the pipeline already holds as `DROUGHTMAP_HUB_API_KEY` for `job_04`):
+
+```bash
+GET /api/v1/cdi/project-settings   # -> cdi_project_settings.json   (application/json)
+GET /api/v1/cdi/country-topojson   # -> source/country.topojson     (application/json)
+# header on both:  X-API-KEY: $DROUGHTMAP_HUB_API_KEY
+```
+
+`job.sh` pulls both at the start of a run — before the config→`.conf` sync — using `DROUGHTMAP_HUB_URL`/`DROUGHTMAP_HUB_API_KEY`, writing `cdi/config/cdi_project_settings.json` and `cdi/config/country.topojson`. Unset creds skip the pull and use whatever is on disk (keeps co-located dev and offline reruns working). This is the standalone precursor to [MT-11](../3-multi-tenancy/MT-11_central-pipeline.md): the same hub API generalises to per-tenant config (list tenants + their config); standalone = the `default` tenant.
+
 Onboarding runbook (`docs/onboarding-a-country.md`):
 1. Snap the bounds via the hub Step 2 onboarding wizard (it emits the `bounds` block from the boundary GeoJSON, incl. antimeridian; CDP-2).
 2. Set `region_name`, `bounds` and `weights`; set the weights to SPI-only for atoll states (EPIC-2 D-7).
@@ -125,7 +140,7 @@ Onboarding runbook (`docs/onboarding-a-country.md`):
 5. `rebuild-baseline`.
 6. `job.sh all`.
 7. Check the GeoNode categories.
-8. Set `DROUGHTMAP_HUB_URL` + `DROUGHTMAP_HUB_API_KEY` to the country's hub (both required for `job_04_sync_to_portal.sh` to push; unset = skip).
+8. Set `DROUGHTMAP_HUB_URL` + `DROUGHTMAP_HUB_API_KEY` to the country's hub (both required; `job.sh` uses them to **pull** the config + topojson at run start (section 4.1) and `job_04_sync_to_portal.sh` to **push** publications; unset = pull skipped, config read from disk, push skipped). In a k8s/split deploy these replace the `post-installation.sh` copy entirely.
 
 ---
 
@@ -147,6 +162,14 @@ Onboarding runbook (`docs/onboarding-a-country.md`):
 ### D-3: The baseline roll-forward needs a human approval
 **Rationale**: a new vintage shifts every percentile slightly. Someone should look at the CDP-5-style comparison against the old vintage before it goes live.
 
+### D-4: The pipeline pulls its config from the hub API, not a filesystem copy
+**Rationale**:
+- Production deploys `app/` in k8s (`generic-dih` manifests) and runs the pipeline on a separate CDI VM (Rundeck), so `post-installation.sh`'s `cp ./app/backend/source/config/cdi_project_settings.json ./cdi/config/` has no shared filesystem to copy across — it only works in co-located docker-compose dev. The same gap applies to `country.topojson`.
+- The pipeline already carries `DROUGHTMAP_HUB_URL`/`DROUGHTMAP_HUB_API_KEY` outbound (for `job_04`) and the hub already exposes `HasApiKey` and serves config files over HTTP (`get_config_file` → `config.min.js`). Serving the two files the hub already writes is a small, auth'd GET, and makes the hub the single source of truth for both co-located and split deploys.
+- **Pull, not push**: the CDI VM can reach the hub (it already does for `job_04`); the k8s hub generally can't reach the VM. Pulling at run start also gives the pipeline the current config, not whatever a deploy hook last copied.
+
+**Impact**: `post-installation.sh` keeps the `cp` only as a labelled co-located-dev convenience (and extends it to `country.topojson`); a split/k8s deploy never runs that script and relies on the pull. The onboarding runbook becomes "set the config in the hub, the pipeline pulls it" instead of "copy the file". No change to the `.conf` sync in `job.sh` — only where the `.json` comes from.
+
 ---
 
 ## Implementation steps
@@ -156,6 +179,7 @@ Onboarding runbook (`docs/onboarding-a-country.md`):
 3. Dead-code removal: `STEP_0104`/`STEP_0204` + unused HDF helpers + bundled binaries + `FinalMapOutput-*` + `rank_parameter` (superseded by CDP-3/CDP-4). → verify: pipeline runs after removal; no import of a deleted module.
 4. Onboarding runbook `docs/onboarding-a-country.md` (snap bounds → weights → creds → fetch → baseline → job → GeoNode → hub URL+key). → verify: a new-country dry run follows the runbook end to end.
 5. Baseline roll-forward (`rebuild-baseline`) stays manual with human approval. → verify: it is not on the schedule; running it is an explicit step.
+6. Hub config API (section 4.1, D-4): add the two `HasApiKey`-guarded GETs on the hub; `job.sh` pulls config + topojson into `cdi/config/` at run start when the hub creds are set, aborting on a non-2xx/empty body, else falls back to disk; keep the `cp` in `post-installation.sh` only as a labelled co-located-dev convenience (a split deploy never runs that script). → verify: a split (k8s hub + separate CDI VM) dry run onboards with no filesystem copy — the pipeline fetches its config and runs end to end.
 
 ---
 
@@ -173,18 +197,19 @@ Onboarding runbook (`docs/onboarding-a-country.md`):
 
 ### Backward Compatibility
 - [ ] Eswatini's published output **changes** at the in-house cutover — that is the intended change, gated by CDP-5 and partner sign-off. Until the cutover, production runs the previously-released NDMC-based version unchanged.
-- [ ] GeoTIFF names, GeoNode categories and the hub sync are unchanged.
+- [x] GeoTIFF names, GeoNode categories and the hub sync are unchanged.
 
 ### Seeder/CLI Compatibility
-- [ ] New `job.sh` subcommand: `rebuild-baseline`.
-- [ ] The removed scripts were never called by `STEP_0000`; the agent report confirmed this. `job_01_check-dataset.sh` is already deleted (D-8); its NDMC-reference fetch is reimplemented in `cdi/src/validation/` (CDP-5).
+- [x] New `job.sh` subcommand: `rebuild-baseline`.
+- [x] The removed scripts were never called by `STEP_0000`; the agent report confirmed this. `job_01_check-dataset.sh` is already deleted (D-8); its NDMC-reference fetch is reimplemented in `cdi/src/validation/` (CDP-5).
+- [x] In a k8s/split deploy `job.sh` pulls `cdi_project_settings.json` and `country.topojson` from the hub config API (section 4.1, D-4) — there `post-installation.sh` does not run. **Deviation:** the `cp` is *retained* in `post-installation.sh`, clearly labelled as a co-located-dev convenience (and extended to copy `country.topojson`), because removing it would leave co-located dev with no on-disk config for the unset-creds fallback. Co-located docker-compose dev is unaffected — unset hub creds fall back to the on-disk files.
 
 ---
 
 ## 8. Security Considerations
 
-- [ ] Credentials live only in `.env`, never in the config files, which are committed.
-- [ ] Deleting the bundled `h4toh5convert` ELF and `.exe` binaries removes unauditable executables from the repo.
+- [x] Credentials live only in `.env`, never in the config files, which are committed.
+- [x] Deleting the bundled `h4toh5convert` ELF and `.exe` binaries removes unauditable executables from the repo.
 
 ---
 
@@ -203,6 +228,7 @@ Onboarding runbook (`docs/onboarding-a-country.md`):
 - [x] **OQ-1**: Where do several countries' pipelines run: one VM with one config per country, or one VM each? Disk is now small (EPIC-2 OQ-5). **— RESOLVED 2026-10-12: one VM, one config per country.**
 - [x] **OQ-2**: Who approves a baseline roll-forward: the dev team or the TWG? **— RESOLVED 2026-10-12: the dev team triggers `--rebuild-baseline`; TWG/NDRMA sign off on the new baseline vintage.**
 - [x] **OQ-3**: Does the hub (EPIC-1) read `product: "spi_only"` from GeoNode metadata or from its own country config? Coordinate with EPIC-1 task 4. **— RESOLVED 2026-10-12: the hub reads it from its own team-owned country config (B-4), not GeoNode metadata; wire during the iterative EPIC-1 porting.**
+- [x] **OQ-4**: One bundled config endpoint (`GET /api/v1/cdi/config` → `{ settings, topojson }`) or the two separate GETs in section 4.1? Two keep each response a byte-identical copy of the file the pipeline already expects and let `admin_values.py` fetch only the topojson; one halves the round trips and matches MT-11's "list tenants + config in one call". **— LOCKED 2026-12-18: two separate GETs. Each response stays a byte-identical copy of the file the pipeline already expects, and `admin_values.py` fetches only the topojson. This is the degenerate (one-tenant) form of [MT-11](../3-multi-tenancy/MT-11_central-pipeline.md) 11a `/pipeline/tenants`, so WS-3 extends these endpoints rather than rebuilding them (WS-3 README [Re-assessment 2026-12-18](../3-multi-tenancy/README.md#re-assessment--2026-12-18-deployment-reality--ws-2-progress), item 4). Final.**
 
 ---
 
@@ -212,6 +238,7 @@ Onboarding runbook (`docs/onboarding-a-country.md`):
 - NDMC-as-validation-only decision: [CDP-1](CDP-1_raw-data-fetch.md) D-8
 - Hub side: [EPIC-1](../2-v2-porting/README.md)
 - Code (eswatini source, pre-port): `src/background-job/job.sh` (line 34), `utils.sh` (lines 308, 374), `STEP_0000_execute_all_steps.py` (lines 34-37), `upload_to_geonode_job.py`
+- Hub config API (section 4.1 / D-4): [`app/backend/api/v1/v1_setup/views.py`](../../../app/backend/api/v1/v1_setup/views.py) (`BoundingBoxView` writes `cdi_project_settings.json` from the template), [`app/backend/api/v1/v1_publication/views.py`](../../../app/backend/api/v1/v1_publication/views.py) (`get_config_file` serves `config.min.js`; `country.topojson` load), [`app/backend/utils/custom_permissions.py`](../../../app/backend/utils/custom_permissions.py) (`HasApiKey`), [`post-installation.sh`](../../../post-installation.sh) (the `cp` this API replaces), [`cdi/src/background-jobs/job.sh`](../../../cdi/src/background-jobs/job.sh) (config→`.conf` sync), k8s split: `akvo-config/k8s-manifests/test/generic-dih`
 
 ---
 

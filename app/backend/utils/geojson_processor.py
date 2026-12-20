@@ -8,6 +8,8 @@ from topojson import Topology
 def process_geojson_file(
     geojson_file,
     map_name_key=None,
+    region_key=None,
+    zone_key=None,
 ):
     """
     Process uploaded GeoJSON file and convert it to TopoJSON.
@@ -39,6 +41,17 @@ def process_geojson_file(
                 if map_name_key in feature['properties']:
                     feature['properties']['name'] = (
                         feature['properties'][map_name_key]
+                    )
+                # Optional: copy the chosen source property onto the
+                # 'region'/'zone' keys the administrations seeder reads
+                # (zone = agrological/climatic zone). Skipped if unmapped.
+                if region_key and region_key in feature['properties']:
+                    feature['properties']['region'] = (
+                        feature['properties'][region_key]
+                    )
+                if zone_key and zone_key in feature['properties']:
+                    feature['properties']['zone'] = (
+                        feature['properties'][zone_key]
                     )
         # Create a GeoDataFrame from the GeoJSON data
         gdf = gpd.GeoDataFrame.from_features(

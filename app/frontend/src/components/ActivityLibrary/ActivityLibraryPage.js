@@ -182,14 +182,14 @@ export default function ActivityLibraryPage() {
           aria-hidden
           className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
         />
-        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px]">
+        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px]">
           <ActivityMetricCards
             active={counts.active}
             draft={counts.draft}
             archived={counts.archived}
           />
         </div>
-        <section className="relative z-10 mx-auto mt-6 w-full max-w-[1280px] border border-cardBorder bg-white">
+        <section className="relative z-10 mx-auto mt-6 w-full max-w-[1504px] border border-cardBorder bg-white">
           <ActivityTableFilters
             statusFilter={statusFilter}
             sectorFilter={sectorFilter}
@@ -220,7 +220,7 @@ export default function ActivityLibraryPage() {
             }}
           />
         </section>
-        <div className="mx-auto w-full max-w-[1280px] py-6">
+        <div className="mx-auto w-full max-w-[1504px] py-6">
           <FeedbackSection />
         </div>
       </div>

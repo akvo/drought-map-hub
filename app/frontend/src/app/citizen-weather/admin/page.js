@@ -41,7 +41,7 @@ const StatCard = ({ label, value, color }) => (
     <span className="text-xs text-[#606060] uppercase tracking-wide font-semibold">
       {label}
     </span>
-    <span className="text-2xl font-bold" style={color ? { color } : undefined}>
+    <span className="text-2xl font-bold" style={color ? { color } : void 0}>
       {value}
     </span>
   </div>
@@ -283,7 +283,7 @@ const AdminDashboardPage = () => {
           />
 
           {/* Network overview stat cards */}
-          <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px] flex flex-wrap gap-4 mb-4">
+          <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px] flex flex-wrap gap-4 mb-4">
             <StatCard label="Total stations" value={stats.totalStations} />
             <StatCard
               label="Reporting well"
@@ -294,7 +294,7 @@ const AdminDashboardPage = () => {
             <StatCard label="Reminders sent" value={stats.remindersSent} />
           </div>
 
-          <section className="relative z-10 mx-auto w-full max-w-[1280px] border border-cardBorder bg-white">
+          <section className="relative z-10 mx-auto w-full max-w-[1504px] border border-cardBorder bg-white">
             <div className="flex flex-col gap-4 border-b border-cardBorder px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
               <h2 className="text-xl font-semibold leading-7 text-[#333333]">
                 Stations
@@ -349,11 +349,11 @@ const AdminDashboardPage = () => {
               />
             )}
           </section>
-          <div className="relative z-10 mx-auto max-w-[1280px] text-center text-xs text-[#606060] italic py-3">
+          <div className="relative z-10 mx-auto max-w-[1504px] text-center text-xs text-[#606060] italic py-3">
             Showing {stations.length} of {stats.totalStations} stations · admin
             actions logged in the audit trail
           </div>
-          <div className="relative z-10 mx-auto w-full max-w-[1280px] py-6">
+          <div className="relative z-10 mx-auto w-full max-w-[1504px] py-6">
             <FeedbackSection />
           </div>
         </div>

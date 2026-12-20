@@ -10,6 +10,21 @@
   --primary-foreground: #ffffff;
   --primary-active: #2a4287;
   --white-color: #ffffff;
+  /* Button disabled (Figma node 3019:7379) — mirrors tokens.button */
+  --btn-disabled-bg: #e8e8e8;
+  --btn-disabled-text: #a4a4a4;
+  --btn-secondary-disabled-text: #c5c6d0;
+  /* Ghost button hover (navbar Login) — white fill, brand text/border.
+     Theme-aware: text/border follow the wizard brand colour. */
+  --btn-ghost-hover-bg: #ffffff;
+  --btn-ghost-hover-text: var(--primary-color);
+  /* Resting input shadow (Figma node 3019:7303) — no Ant theme token for it */
+  --input-shadow: 0px 1px 2px 0px rgba(16, 24, 40, 0.05);
+  /* Select focus ring (Figma node 3019:7261) — brand @ 20%, 4px, theme-aware */
+  --select-focus-ring: 0 0 0 4px
+    color-mix(in srgb, var(--primary-color) 20%, transparent);
+  /* Select selector padding — matches the input fields (tokens.input.paddingX) */
+  --select-padding-x: 14px;
 
   .ant-typography {
     display: block;
@@ -119,6 +134,138 @@ h5 {
   margin-bottom: 0 !important;
 }
 
+/* --- DIH control styling (ported from Eswatini REF, UI-1) --- */
+.ant-input-outlined,
+.ant-input-affix-wrapper-outlined {
+  box-shadow: var(--input-shadow);
+}
+.ant-select-outlined.ant-select-focused:not(.ant-select-disabled)
+  .ant-select-selector,
+.ant-select-outlined.ant-select-open:not(.ant-select-disabled)
+  .ant-select-selector {
+  box-shadow: var(--select-focus-ring);
+}
+.ant-select-single .ant-select-selector {
+  padding-inline: var(--select-padding-x);
+}
+.ant-select-single .ant-select-arrow,
+.ant-select-single .ant-select-clear {
+  inset-inline-end: var(--select-padding-x);
+}
+.ant-btn-primary:disabled,
+.ant-btn-primary.ant-btn-disabled {
+  background-color: var(--btn-disabled-bg);
+  border-color: var(--btn-disabled-bg);
+  color: var(--btn-disabled-text);
+}
+.ant-btn-default:disabled,
+.ant-btn-default.ant-btn-disabled,
+.ant-btn-link:disabled,
+.ant-btn-text:disabled {
+  color: var(--btn-secondary-disabled-text);
+}
+/* Ghost hover: AntD keeps ghost bg transparent on hover (no token for it),
+   so override to a white fill + brand text/border. */
+.ant-btn-color-default.ant-btn-background-ghost:not(:disabled):not(
+    .ant-btn-disabled
+  ):hover,
+.ant-btn-background-ghost:not(:disabled):not(.ant-btn-disabled):hover {
+  background-color: var(--btn-ghost-hover-bg) !important;
+  color: var(--btn-ghost-hover-text);
+  border-color: var(--btn-ghost-hover-text);
+}
+
+/* Table (Figma 3217:34504 header / 3217:34521 cell) — header 12px/44px,
+   body 14px/64px; tokens.table handles colours via the Ant theme */
+.ant-table-wrapper .ant-table-thead > tr > th {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  padding-block: 12px;
+}
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  font-size: 14px;
+  line-height: 20px;
+  padding-block: 22px;
+}
+.edm-reviews-table.ant-table-wrapper .ant-table {
+  border: 0;
+}
+.edm-reviews-table.ant-table-wrapper .ant-table-container {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+.edm-reviews-table.ant-table-wrapper .ant-table-thead > tr > th {
+  height: 56px;
+  padding-block: 18px;
+  font-weight: 700;
+}
+.edm-reviews-table.ant-table-wrapper .ant-table-thead > tr > th::before {
+  display: none;
+}
+.edm-reviews-table.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom-color: var(--table-border);
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+}
+.edm-reviews-table.ant-table-wrapper .ant-table-thead > tr > th {
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-top: 0 !important;
+}
+.edm-reviews-table.ant-table-wrapper
+  .ant-table-tbody
+  > tr.ant-table-placeholder
+  > td {
+  height: 173px;
+  padding: 0;
+}
+.edm-reviews-table.ant-table-wrapper .ant-empty {
+  margin-block: 0;
+}
+.edm-reviews-table.ant-table-wrapper .ant-empty-description {
+  color: #a4a4a4;
+}
+.edm-reviews-table.ant-table-wrapper .ant-table-thead > tr > th:last-child {
+  text-align: right;
+}
+.edm-reviews-action.ant-btn {
+  height: auto;
+  padding: 0;
+  color: var(--primary-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.edm-reviews-action.ant-btn:hover {
+  color: var(--primary-dark);
+}
+.edm-reviews-status-tag.ant-tag {
+  margin-inline-end: 0;
+  border: 0;
+  border-radius: 4px;
+  padding: 2px 6px;
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 21px;
+}
+.edm-reviews-range-picker.ant-picker {
+  min-height: 42px;
+  border-color: #d2d2d2;
+  border-radius: 8px;
+  padding-inline: 12px 16px;
+  box-shadow: none;
+}
+.edm-reviews-range-picker.ant-picker .ant-picker-input > input {
+  color: #606060;
+  font-size: 14px;
+  line-height: 21px;
+}
+.edm-reviews-range-picker.ant-picker .ant-picker-separator,
+.edm-reviews-range-picker.ant-picker .ant-picker-suffix {
+  color: #606060;
+}
+
 .edh-row {
   cursor: pointer;
 }
@@ -161,7 +308,44 @@ h5 {
   justify-content: flex-start;
 }
 .ant-dropdown.dropdown-profile {
-  top: 48px !important;
+  z-index: 1050;
+}
+.ant-dropdown.dropdown-profile .ant-dropdown-menu {
+  min-width: 220px;
+  padding: 4px 0;
+  border-radius: 8px;
+  border: 1px solid #e8e8e8;
+  background: #fff;
+  box-shadow:
+    0 12px 16px -4px rgba(16, 24, 40, 0.08),
+    0 4px 6px -2px rgba(16, 24, 40, 0.03);
+}
+.ant-dropdown.dropdown-profile .ant-dropdown-menu-item {
+  padding: 8px 16px;
+}
+.ant-dropdown.dropdown-profile .profile-dropdown-header {
+  cursor: default;
+  opacity: 1 !important;
+}
+.ant-dropdown.dropdown-profile .dropdown-item-label,
+.ant-dropdown.dropdown-profile .ant-dropdown-menu-item .ant-btn.dropdown-item {
+  color: #333333;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.ant-dropdown.dropdown-profile .profile-dropdown-logout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.ant-dropdown.dropdown-profile .profile-dropdown-logout .ant-btn {
+  height: auto;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
 }
 .ant-descriptions.reviewed-descriptions .ant-descriptions-item-content {
   padding: 0 !important;

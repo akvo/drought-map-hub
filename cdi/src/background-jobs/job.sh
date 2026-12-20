@@ -2,6 +2,18 @@
 
 # Processing mode: "recent" (last 2 years, for post-refactor validation) or
 # "all" (full 2012-present history, for VM production deployment).
+# --refresh (anywhere in the args) pulls the hub config at run start; without
+# it the run uses the config already on disk. Strip the flag out first so it
+# never shifts MODE or the rebuild-baseline <year> positional.
+REFRESH=false
+_args=()
+for _a in "$@"; do
+    case "$_a" in
+        --refresh) REFRESH=true ;;
+        *) _args+=("$_a") ;;
+    esac
+done
+set -- "${_args[@]}"
 MODE=${1:-recent}
 
 # Get the root directory of the project
@@ -19,6 +31,56 @@ cd "$(dirname "$0")"
 
 # Ensure scaffolding dirs exist (container builds / prod named volumes start empty).
 mkdir -p ../../logs ../../input_data ../../output_data
+
+# Config delivery over HTTP (CDP-6 D-4). In a split deploy (k8s hub + separate
+# CDI VM) there is no shared filesystem for post-installation.sh to cp across,
+# so the hub owns the two per-country files (section 4.1) and we pull them on
+# demand (--refresh). The config rarely changes, so a normal run reuses the
+# on-disk copy; pass --refresh after a setup/config change to re-pull.
+# Unset creds => use whatever is already on disk (co-located dev / offline
+# rerun). A non-2xx or empty body aborts the run rather than computing on a
+# stale config.
+# ponytail: first hub only — DROUGHTMAP_HUB_URL may list several (push mirrors),
+# but the config source is one. Per-tenant config source is MT-11.
+pull_config_from_hub() {
+    local hub_url="${DROUGHTMAP_HUB_URL%%,*}"
+    local hub_key="${DROUGHTMAP_HUB_API_KEY%%,*}"
+    hub_url="${hub_url%/}"
+    if [ -z "$hub_url" ] || [ -z "$hub_key" ]; then
+        echo "Hub creds unset; using on-disk config."
+        return 0
+    fi
+
+    mkdir -p "$root_path/config"
+    local pairs=(
+        "cdi/project-settings:$root_path/config/cdi_project_settings.json"
+        "cdi/country-topojson:$root_path/config/country.topojson"
+    )
+    local pair endpoint dest tmp
+    for pair in "${pairs[@]}"; do
+        endpoint="${pair%%:*}"
+        dest="${pair##*:}"
+        tmp="${dest}.tmp"
+        if ! curl -fsS -H "X-API-KEY: $hub_key" \
+                "$hub_url/api/v1/$endpoint" -o "$tmp"; then
+            echo "Failed to pull $endpoint from hub ($hub_url); aborting." >&2
+            rm -f "$tmp"
+            exit 1
+        fi
+        if [ ! -s "$tmp" ]; then
+            echo "Empty response for $endpoint from hub; aborting." >&2
+            rm -f "$tmp"
+            exit 1
+        fi
+        mv "$tmp" "$dest"
+        echo "Pulled $endpoint -> $dest"
+    done
+}
+if [ "$REFRESH" = true ]; then
+    pull_config_from_hub
+else
+    echo "Config refresh skipped (pass --refresh to pull config from hub)."
+fi
 
 # Host runs (Rundeck + venv) don't get the docker bind-mount that maps
 # config/cdi_project_settings.json onto the scripts' .conf, so region/bounds/

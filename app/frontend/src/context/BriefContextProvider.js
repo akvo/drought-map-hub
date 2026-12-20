@@ -39,7 +39,7 @@ const BriefContextProvider = ({ children }) => {
 
   const [administrations, setAdministrations] = useState([]);
   const [adminsLoaded, setAdminsLoaded] = useState(false);
-  const [twg, setTwg] = useState(undefined); // undefined = still loading
+  const [twg, setTwg] = useState(); // undefined = still loading
   const [narrative, setNarrative] = useState("");
   const [narrativeEdited, setNarrativeEdited] = useState(false);
   const seededRef = useRef("");
@@ -140,7 +140,7 @@ const BriefContextProvider = ({ children }) => {
       region: record?.region ?? "",
       zone: record?.zone ?? "",
       isTwgMember: twg != null,
-      twgLoading: twg === undefined,
+      twgLoading: typeof twg === "undefined",
       narrative,
       narrativeEdited,
       setNarrative: (text) => {

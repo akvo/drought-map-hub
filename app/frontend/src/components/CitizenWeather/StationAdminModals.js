@@ -53,7 +53,7 @@ export const StationEditModal = ({ open, onClose, station, onSaved }) => {
         console.error(err);
         message.error(`Failed to load ${adminLabel.one} list.`);
       });
-  }, [open, station?.key]);
+  }, [open, station?.key, adminLabel.one]);
 
   const moved = administrationId && administrationId !== station?.key;
   const region =
@@ -121,7 +121,7 @@ export const StationEditModal = ({ open, onClose, station, onSaved }) => {
           <Select
             showSearch
             style={{ width: "100%" }}
-            value={administrationId || undefined}
+            value={administrationId || void 0}
             onChange={setAdministrationId}
             optionFilterProp="label"
             options={administrations.map((a) => ({

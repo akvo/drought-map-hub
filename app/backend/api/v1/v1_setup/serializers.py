@@ -36,6 +36,15 @@ class SetupSerializer(serializers.ModelSerializer):
     organizations = OrganizationSerializer(many=True, write_only=True)
     geojson_file = serializers.FileField(write_only=True)
     map_center = serializers.JSONField(required=False, allow_null=True)
+    # Optional GeoJSON property names copied onto Administration.region/.zone
+    # by process_geojson_file. Write-only, not SiteConfig columns (no
+    # migration): they only steer the topojson the seeder later reads.
+    region_key = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, allow_null=True
+    )
+    zone_key = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, allow_null=True
+    )
 
     class Meta:
         model = SiteConfig
@@ -46,6 +55,8 @@ class SetupSerializer(serializers.ModelSerializer):
             'geojson_file',
             'map_center',
             'map_name_key',
+            'region_key',
+            'zone_key',
             'theme',
             'admin_label',
             'organizations',
@@ -159,15 +170,20 @@ class SetupSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
-        # Extract the geojson_file and organizations data
+        # Extract the geojson_file and organizations data. region_key/zone_key
+        # are not SiteConfig columns, so pop them before the create() below.
         geojson_file = validated_data.pop('geojson_file')
         organizations_data = validated_data.pop('organizations')
+        region_key = validated_data.pop('region_key', None)
+        zone_key = validated_data.pop('zone_key', None)
 
         # Process the GeoJSON file and save it as TopoJSON
         try:
             process_geojson_file(
                 geojson_file=geojson_file,
                 map_name_key=validated_data.get('map_name_key'),
+                region_key=region_key,
+                zone_key=zone_key,
             )
         except ValueError as e:
             raise serializers.ValidationError({
@@ -195,6 +211,9 @@ class SetupSerializer(serializers.ModelSerializer):
         return site_config
 
     def update(self, instance, validated_data):
+        # Not SiteConfig columns: pop before super().update() sets attrs.
+        region_key = validated_data.pop('region_key', None)
+        zone_key = validated_data.pop('zone_key', None)
         instance = super().update(instance, validated_data)
 
         # Delete existing organizations
@@ -214,7 +233,12 @@ class SetupSerializer(serializers.ModelSerializer):
         map_name_key = validated_data.get('map_name_key', None)
         if geojson_file:
             try:
-                process_geojson_file(geojson_file, map_name_key=map_name_key)
+                process_geojson_file(
+                    geojson_file,
+                    map_name_key=map_name_key,
+                    region_key=region_key,
+                    zone_key=zone_key,
+                )
                 instance.geojson_file = geojson_file
                 instance.save()
             except ValueError as e:

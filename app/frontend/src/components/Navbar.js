@@ -3,11 +3,13 @@
 import { getProfileDropdownItems } from "@/lib";
 import { useModule } from "@/lib/useModule";
 import { Button, Dropdown } from "antd";
+import { UploadOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserCircle } from "./Icons";
+import { LogoutButton } from "./Buttons";
 import classNames from "classnames";
-import { PUBLIC_MENU_ITEMS } from "@/static/config";
+import { PUBLIC_MENU_ITEMS, USER_ROLES } from "@/static/config";
 
 const NavItem = ({ pathname, url, label }) => {
   // The Link itself is the full-height flex item (matches REF). A nested
@@ -31,17 +33,25 @@ const NavItem = ({ pathname, url, label }) => {
 
 const Navbar = ({ session }) => {
   const pathname = usePathname();
-  const profileItems = getProfileDropdownItems(session, true);
 
   // Resolve every module a menu item can gate on up front — a hook can't run
   // inside the filter callback below (same pattern as InsightsShell).
   const moduleOn = {
     insights: useModule("insights"),
     activity: useModule("activity"),
+    weather: useModule("weather"),
   };
 
+  const profileItems = getProfileDropdownItems(session, moduleOn);
+
+  // is_admin gates the role-specific items (REF): undefined = everyone,
+  // true = admin only, false = reviewer (non-admin) only.
+  const isAdmin = session?.role === USER_ROLES.admin;
   const menuItems = PUBLIC_MENU_ITEMS.filter(
-    (m) => (!m.authenticated || session) && (!m.module || moduleOn[m.module]),
+    (m) =>
+      (!m.authenticated || session) &&
+      (!m.module || moduleOn[m.module]) &&
+      (typeof m.is_admin === "undefined" || m.is_admin === isAdmin),
   );
   const leftItems = menuItems.filter((m) => m.align !== "right");
   const rightItems = menuItems.filter((m) => m.align === "right");
@@ -63,22 +73,38 @@ const Navbar = ({ session }) => {
           </nav>
           <div className="w-fit">
             {session ? (
-              <Dropdown
-                placement="bottomRight"
-                menu={{
-                  items: profileItems,
-                }}
-                trigger={["click"]}
-                overlayClassName="dropdown-profile"
-              >
-                <a
-                  role="button"
-                  className="text-primary-foreground"
-                  aria-label="Profile"
+              <div className="relative">
+                <Dropdown
+                  placement="bottomRight"
+                  menu={{
+                    items: [
+                      ...profileItems,
+                      {
+                        key: 99,
+                        label: (
+                          <div className="profile-dropdown-logout">
+                            <LogoutButton className="dropdown-item" />
+                            <UploadOutlined
+                              style={{ transform: "rotate(90deg)" }}
+                            />
+                          </div>
+                        ),
+                      },
+                    ],
+                  }}
+                  trigger={["click"]}
+                  overlayClassName="dropdown-profile"
+                  getPopupContainer={(trigger) => trigger.parentElement}
                 >
-                  <UserCircle size={32} />
-                </a>
-              </Dropdown>
+                  <a
+                    role="button"
+                    className="text-primary-foreground"
+                    aria-label="Profile"
+                  >
+                    <UserCircle size={32} />
+                  </a>
+                </Dropdown>
+              </div>
             ) : (
               <Link href={"/login"}>
                 <Button ghost>Login</Button>

@@ -10,7 +10,8 @@ from api.v1.v1_publication.constants import (
     DroughtCategory,
     is_validated,
 )
-from api.v1.v1_insights.constants import LAYERS, METRICS_HISTORY_MONTHS
+from api.v1.v1_insights.constants import METRICS_HISTORY_MONTHS
+from api.v1.v1_insights.map_layers import visible_layers
 from api.v1.v1_insights.drought_aggregation import modal_category
 from api.v1.v1_weather.constants import WeatherParameter
 from api.v1.v1_weather.models import (
@@ -769,6 +770,6 @@ def get_map_data_config():
     return {
         "date": date_str,
         "compareTo": None,
-        "layers": LAYERS,
+        "layers": visible_layers(),
         "activeLayer": "drought-class",
     }

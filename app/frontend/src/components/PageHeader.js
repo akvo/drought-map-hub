@@ -48,7 +48,7 @@ const PageHeader = ({
         aria-hidden
         className="absolute inset-0 bg-dhi-pattern bg-cover bg-center bg-no-repeat opacity-30 pointer-events-none"
       />
-      <header className="relative mx-auto flex w-full flex-col gap-6 max-w-[1280px]">
+      <header className="relative mx-auto flex w-full flex-col gap-6 max-w-[1504px]">
         {date && (
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-1.5 text-sm leading-[21px] text-[#606060]">

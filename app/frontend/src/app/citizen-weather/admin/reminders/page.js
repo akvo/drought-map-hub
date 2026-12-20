@@ -182,7 +182,7 @@ const ReminderSchedulePage = () => {
           aria-hidden
           className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
         />
-        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px]">
+        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px]">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
             {/* Section 1: Main monthly reminder */}
             <section className="border border-cardBorder bg-white">

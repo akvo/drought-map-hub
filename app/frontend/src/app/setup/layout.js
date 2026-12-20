@@ -19,7 +19,7 @@ const InstallLayout = ({ children }) => {
   }, [pathName]);
 
   return (
-    <div className="w-full min-h-[calc(100vh-73px)] bg-brandTint">
+    <div className="w-full bg-brandTint">
       <div className="mx-auto w-full max-w-5xl px-4 py-10 flex flex-col gap-6">
         <div className="flex flex-col gap-2 text-center">
           <h1 className="text-[28px] leading-[42px] font-bold text-[#333333]">

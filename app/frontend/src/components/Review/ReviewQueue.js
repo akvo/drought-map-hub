@@ -195,7 +195,7 @@ const ReviewQueue = ({
           aria-hidden
           className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
         />
-        <div className="relative z-10 mx-auto -mt-16 flex w-full max-w-[1280px] flex-col gap-6">
+        <div className="relative z-10 mx-auto -mt-16 flex w-full max-w-[1504px] flex-col gap-6">
           <div className="flex flex-col gap-0 sm:flex-row">
             <MetricCard
               label="Pending review"

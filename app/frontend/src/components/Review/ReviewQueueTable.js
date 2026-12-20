@@ -220,7 +220,7 @@ const ReviewQueueTable = ({
             placeholder="All zones"
             allowClear
             options={zones}
-            value={state.zone || undefined}
+            value={state.zone || void 0}
             onChange={(zone) => onChange({ zone: zone || "", page: 1 })}
           />
           <Select
@@ -228,7 +228,7 @@ const ReviewQueueTable = ({
             placeholder="All regions"
             allowClear
             options={REGION_OPTIONS}
-            value={state.region || undefined}
+            value={state.region || void 0}
             onChange={(region) => onChange({ region: region || "", page: 1 })}
           />
         </div>

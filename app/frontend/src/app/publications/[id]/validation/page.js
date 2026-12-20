@@ -102,7 +102,7 @@ const ValidationPage = ({ params }) => {
             const category =
               administration_id === admID
                 ? val
-                : fd?.category === undefined
+                : typeof fd?.category === "undefined"
                   ? null
                   : fd?.category;
             return {
@@ -132,7 +132,7 @@ const ValidationPage = ({ params }) => {
             const category =
               d?.administration_id === admID
                 ? val
-                : fd?.category === undefined
+                : typeof fd?.category === "undefined"
                   ? d?.category
                   : fd?.category;
             return {
@@ -191,7 +191,9 @@ const ValidationPage = ({ params }) => {
             (d) => d?.administration_id === administration_id,
           );
           const category =
-            findData?.category === undefined ? null : findData?.category;
+            typeof findData?.category === "undefined"
+              ? null
+              : findData?.category;
           const data = {
             category,
             administration_id,
@@ -221,7 +223,7 @@ const ValidationPage = ({ params }) => {
             (v) => v?.administration_id === d?.administration_id,
           );
           const category =
-            fd?.category === undefined ? d?.category : fd?.category;
+            typeof fd?.category === "undefined" ? d?.category : fd?.category;
           return {
             ...d,
             category,

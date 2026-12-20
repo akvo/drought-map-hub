@@ -63,7 +63,7 @@ const CdiTab = ({
   useEffect(() => {
     if (!administrationId) {
       setLoading(false);
-      return undefined;
+      return;
     }
     let cancelled = false;
     const load = async () => {

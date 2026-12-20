@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
+import sys
 from os import environ
 from pathlib import Path
 from datetime import timedelta
@@ -235,14 +236,24 @@ TEST_ENV = environ.get("TEST_ENV") or False
 CSRF_TRUSTED_ORIGINS = environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
 SETUP_SECRET_KEY = environ.get("SETUP_SECRET_KEY")
 
-# Optional feature modules (DIH-2). Comma-separated; unset = all modules on.
-# See utils.modules.module_enabled.
+# Optional feature modules (DIH-2). The generic hub is a drought-publication
+# platform first: the optional apps (weather / iks / datasets / risk_level /
+# indicators) are OFF unless enabled. Resolution of the DIH_MODULES env:
+#   - a comma list -> exactly those modules on ("" -> everything off);
+#   - unset, at runtime -> core only (CORE_MODULES below), optional off;
+#   - unset, under the test runner -> None (all on), because ~40 optional-app
+#     test files assume all-on unless they override DIH_MODULES; flipping the
+#     runtime default must not 404 them. A test pins its own set with
+#     override_settings. See utils.modules.module_enabled.
+# ponytail: test detection via sys.argv; TEST_ENV is not set during tests.
+CORE_MODULES = ["insights", "activity", "geonode"]
 _dih_modules_raw = environ.get("DIH_MODULES")
-DIH_MODULES = (
-    None
-    if _dih_modules_raw is None
-    else [m.strip() for m in _dih_modules_raw.split(",") if m.strip()]
-)
+if _dih_modules_raw is not None:
+    DIH_MODULES = [m.strip() for m in _dih_modules_raw.split(",") if m.strip()]
+elif "test" in sys.argv:
+    DIH_MODULES = None
+else:
+    DIH_MODULES = list(CORE_MODULES)
 
 # Shared secret for the CDI pipeline push endpoints (DIH-1 v1_geonode).
 # Per-tenant keys arrive with MT-8. Unset -> HasApiKey rejects all.

@@ -99,7 +99,7 @@ const InsightsShell = ({ children, isSignedIn = false }) => {
           (page.js). pt-8 is load-bearing: without it the card's negative
           margin collapses through and drags the band up with it. */}
       <div className="relative left-1/2 w-screen -translate-x-1/2 bg-brandTint pt-8 pb-16">
-        <div className="mx-auto w-full max-w-[1280px]">
+        <div className="mx-auto w-full max-w-[1504px]">
           {/* Shared Explore insights container card. -mt-20 clears pt-8 and
               still overlaps the header by the same 48px as before. */}
           <div className="relative z-10 bg-white border border-cardBorder border-b-0 -mt-20">

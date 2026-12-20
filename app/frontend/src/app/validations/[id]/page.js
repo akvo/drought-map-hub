@@ -282,7 +282,7 @@ const ValidationQueuePage = () => {
 
   useEffect(() => {
     if (searchDraft === search) {
-      return undefined;
+      return;
     }
     const timer = setTimeout(() => {
       searchRef.current = searchDraft;
@@ -441,14 +441,13 @@ const ValidationQueuePage = () => {
           <StatusBadge status={value} total={record.awaiting_count} />
           {/* The final class the admin assigned — without this the outcome of
               a validated row is invisible until you open it. */}
-          {record.validated_category !== null &&
-            record.validated_category !== undefined && (
-              <Tooltip title="Final validated D-class">
-                <span>
-                  <DroughtScore level={record.validated_category} size="sm" />
-                </span>
-              </Tooltip>
-            )}
+          {record.validated_category != null && (
+            <Tooltip title="Final validated D-class">
+              <span>
+                <DroughtScore level={record.validated_category} size="sm" />
+              </span>
+            </Tooltip>
+          )}
         </div>
       ),
     },
@@ -488,7 +487,7 @@ const ValidationQueuePage = () => {
           className="absolute inset-0 bg-dhi-pattern bg-cover bg-center bg-no-repeat opacity-30 pointer-events-none"
         />
         <div className="relative px-4 sm:px-8 md:px-12 xl:px-20">
-          <div className="mx-auto w-full max-w-[1280px] flex flex-col gap-6">
+          <div className="mx-auto w-full max-w-[1504px] flex flex-col gap-6">
             {publishedDate && (
               <div className="flex items-center gap-2">
                 <span className="flex items-center gap-1.5 text-sm leading-[21px] text-[#606060]">
@@ -544,7 +543,7 @@ const ValidationQueuePage = () => {
 
         <Can I="read" a="Publication">
           {/* Summary cards */}
-          <div className="relative z-10 mx-auto -mt-16 grid w-full max-w-[1280px] grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative z-10 mx-auto -mt-16 grid w-full max-w-[1504px] grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-4">
             {cards.map((card) => (
               <MetricCard
                 key={card.key}
@@ -584,7 +583,7 @@ const ValidationQueuePage = () => {
               has been cross-checked. Sits BELOW the cards: they carry `-mt-16`
               to overlap the hero. */}
           {meta && meta.reviewers_required < MIN_TWGS_PER_PUBLICATION && (
-            <div className="relative z-10 mx-auto mt-6 w-full max-w-[1280px]">
+            <div className="relative z-10 mx-auto mt-6 w-full max-w-[1504px]">
               <Alert
                 type="warning"
                 showIcon
@@ -600,7 +599,7 @@ const ValidationQueuePage = () => {
           )}
 
           {/* Validation queue */}
-          <section className="relative z-10 mx-auto mt-6 w-full max-w-[1280px] border border-cardBorder bg-white">
+          <section className="relative z-10 mx-auto mt-6 w-full max-w-[1504px] border border-cardBorder bg-white">
             <div className="flex flex-col gap-4 border-b border-cardBorder px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <h2 className="text-xl font-semibold leading-7 text-[#333333]">
                 Validation queue
@@ -695,7 +694,7 @@ const ValidationQueuePage = () => {
           </section>
         </Can>
 
-        <div className="mx-auto w-full max-w-[1280px] py-6">
+        <div className="mx-auto w-full max-w-[1504px] py-6">
           <FeedbackSection />
         </div>
       </div>

@@ -1,10 +1,5 @@
 import dynamic from "next/dynamic";
-import {
-  CompareMapForm,
-  FeedbackSection,
-  LogoSection,
-  PublicShell,
-} from "@/components";
+import { CompareMapForm, FeedbackSection, PublicShell } from "@/components";
 import { api, auth, getAppConfig } from "@/lib";
 import { APP_SETTINGS } from "@/static/config";
 
@@ -35,7 +30,6 @@ const ComparePage = async ({ searchParams }) => {
         </div>
         <ComparisonSlider {...{ baseURL, searchParams }} />
       </div>
-      <LogoSection />
       <FeedbackSection />
     </PublicShell>
   );

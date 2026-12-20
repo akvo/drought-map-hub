@@ -327,7 +327,7 @@ const SettingsPage = () => {
           aria-hidden
           className="absolute inset-x-0 -bottom-9 top-[72px] bg-brandTint"
         />
-        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1280px]">
+        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[1504px]">
           <Skeleton loading={fetching} title paragraph>
             {newSetup ? (
               <section className="border border-cardBorder bg-white p-6">
